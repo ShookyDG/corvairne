@@ -5,9 +5,9 @@
 <title>Les Bannières de Corvaine</title>
 <link rel="stylesheet" href="/style.css">
 <style>
-body { background: #1c5560; } #fond { position: fixed; inset: 0; } #fond svg { height: 100%; } 
+body { background: #1c5560; } #fond { position: fixed; inset: 0; } #fond::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #0b1a20e0, #0b1a2060 45%, transparent 70%), radial-gradient(circle at 60% 45%, transparent 45%, #0b1a20b0); } 
 main { position: relative; min-height: 100vh; max-width: 560px; padding: 6vh 20px 24px; display: grid; gap: 16px; align-content: center; margin-left: clamp(0px, 6vw, 110px); }
-h1 { font-size: clamp(54px, 11vw, 104px); line-height: .82; text-shadow: 0 3px 0 #10242b, 0 0 26px #10242b, 0 0 8px #10242b; }
+h1 { font-size: clamp(54px, 11vw, 104px); line-height: .82; }
 section { display: grid; gap: 10px; } form { display: flex; gap: 8px; } #code { text-transform: uppercase; letter-spacing: .25em; font-weight: 800; }
 </style>
 </head>
@@ -22,8 +22,9 @@ section { display: grid; gap: 10px; } form { display: flex; gap: 8px; } #code { 
 <script type="module">
 import { $ } from '/commun.js';
 import { creerCarteVue } from '/dessin.js';
+import { creerEffets } from '/effets.js';
 import { nouvellePartie, nouveauJoueur, lancer } from '/jeu.js';
-const g = nouvellePartie(); for (let i = 0; i < 6; i++) nouveauJoueur(g, { bot: true }); g.monde = 'corvaine'; lancer(g); creerCarteVue($('#fond'))(g); $('#fond svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
+const g = nouvellePartie(); for (let i = 0; i < 6; i++) nouveauJoueur(g, { bot: true }); g.monde = 'corvaine'; lancer(g); creerCarteVue($('#fond'))(g); $('#fond svg').setAttribute('preserveAspectRatio', 'xMidYMid slice'); creerEffets($('#fond'), { ambiance: true, couvre: true }).regarder(g);
 $('#creer').onclick = async () => {
   $('#creer').disabled = true;
   try { const r = await fetch('/api/partie', { method: 'POST' }); if (!r.ok) throw 0; location.href = '/ecran?c=' + (await r.json()).code; }

@@ -13,16 +13,17 @@
 <body>
 <div id="salon"></div>
 <div class="table" id="table" hidden><div class="bandeau" id="bandeau"></div><div class="zone"><div class="c" id="carte"></div><div class="bataille" id="bataille" hidden></div></div><aside class="cote"><ul class="seigneurs" id="seigneurs"></ul><ul class="chronique" id="chronique"></ul></aside></div>
-<button class="muet" id="muet"></button><div id="msg" role="alert" hidden></div>
+<div id="msg" role="alert" hidden></div>
 <script type="module">
-import { $, esc, codeURL, connecter, estMuet, basculerSon } from '/commun.js';
+import { $, esc, codeURL, connecter } from '/commun.js';
 import { MAISONS } from '/jeu.js';
 import { blason, choixCartes } from '/dessin.js';
 import { creerTable } from '/table.js';
+import { reglagesSon } from '/son.js';
 import qrcode from '/qrcode.mjs';
 const code = codeURL(), lien = `${location.origin}/jouer?c=${code}`; if (code.length !== 4) location.replace('/');
 const table = creerTable({ carte: $('#carte'), seigneurs: $('#seigneurs'), chronique: $('#chronique'), bandeau: $('#bandeau'), bataille: $('#bataille') });
-const libelle = () => $('#muet').textContent = estMuet() ? 'Activer le son' : 'Couper le son'; libelle(); $('#muet').onclick = () => { basculerSon(); libelle(); };
+reglagesSon({ musique: true, pleinEcran: true });
 const q = qrcode(0, 'M'); q.addData(lien); q.make();
 connecter(code, {
   etat: o => { $('#msg').hidden = o; $('#msg').textContent = 'Connexion perdue, on réessaie…'; },

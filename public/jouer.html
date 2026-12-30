@@ -11,11 +11,13 @@
 </style>
 </head>
 <body>
-<div id="app"><div id="menu" class="pile"></div><div id="jeu" class="pile" hidden><div class="fenetre"><div id="carte"></div></div><button class="loupe">Agrandir et voir les royaumes</button><div class="commande" id="panneau"></div><div id="regles"></div></div></div><div id="msg" role="alert" hidden></div>
+<div id="app"><div id="menu" class="pile"></div><div id="jeu" class="pile" hidden><div class="fenetre"><div id="carte"></div></div><button class="loupe">Agrandir et voir les royaumes</button><div class="commande" id="panneau"></div><div id="regles"></div></div></div><div id="toi" class="annonce" style="--c:#ffc94d;position:fixed" hidden><b>À toi de jouer !</b></div><div id="msg" role="alert" hidden></div>
 <script type="module">
 import * as G from '/jeu.js';
-import { $, esc, codeURL, connecter, sonner } from '/commun.js';
+import { $, esc, codeURL, connecter } from '/commun.js';
 import { blason, creerCarteVue, choixCartes } from '/dessin.js';
+import { creerEffets } from '/effets.js';
+import { son, reglagesSon } from '/son.js';
 import { creerCommande, REGLES } from '/commande.js';
 const code = codeURL(), menu = $('#menu'); if (code.length !== 4) location.replace('/');
 let jeton; try { jeton = localStorage.getItem('jeton'); } catch { /* stockage bloqué */ }
@@ -32,11 +34,13 @@ const env = connecter(code, {
     prises = m.g.joueurs.map(p => p.mai);
     if (m.g.moi < 0) { if (inscrit) inscription(); return; }
     const avant = g; g = m.g; const salon = g.phase === 'salon'; menu.hidden = !salon; $('#jeu').hidden = salon;
-    if (salon) return attendre(); commande.maj(g); sonner(avant, g);
-    if (avant && g.tour === g.moi && avant.tour !== g.moi) { navigator.vibrate?.([40, 60, 90]); scrollTo(0, 0); }
+    if (salon) return attendre(); commande.maj(g); effets.jouer(avant, g);
+    if (avant && g.tour === g.moi && avant.tour !== g.moi) { navigator.vibrate?.([40, 60, 90]); scrollTo(0, 0); const a = $('#toi'); a.hidden = true; void a.offsetWidth; a.hidden = false; setTimeout(() => a.hidden = true, 1800); }
+    if (avant?.dernier?.id !== g.dernier?.id && g.dernier?.def === g.moi) navigator.vibrate?.(g.dernier.gagne ? [120, 60, 200] : 60);
   },
 });
 const peindre = creerCarteVue($('#carte'), { noms: true, clic: i => commande.clic(i) }), commande = creerCommande({ panneau: $('#panneau'), envoyer: env, peindre });
+const effets = creerEffets($('#carte'), { telephone: true }); reglagesSon();
 $('#regles').innerHTML = REGLES;
 $('.loupe').onclick = e => { const f = $('.fenetre'), z = f.classList.toggle('zoom'); e.target.textContent = z ? 'Voir toute la carte' : 'Agrandir et voir les royaumes'; if (z) f.scrollTo(f.clientWidth / 2, f.clientHeight / 2); };
 function inscription() {
@@ -48,7 +52,7 @@ function inscription() {
 }
 function attendre() {
   menu.innerHTML = `<h1>La table se remplit</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><h2>Choisis la carte</h2>${choixCartes(g.monde)}<div class="durees">${Object.entries(G.MODES).map(([v, m]) => `<button data-v="${v}" class="${v === g.but ? 'actif' : ''}">${m.n}<small>${m.d}</small></button>`).join('')}</div><button class="fort" id="go" ${g.monde ? '' : 'disabled'}>${g.monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button>${REGLES}`;
-  menu.querySelectorAll('[data-monde]').forEach(b => b.onclick = () => env({ t: 'monde', v: b.dataset.monde }));
+  menu.querySelectorAll('[data-monde]').forEach(b => b.onclick = () => son('choix') || env({ t: 'monde', v: b.dataset.monde }));
   $('#bot').onclick = () => env({ t: 'bot' }); $('#go').onclick = () => env({ t: 'lancer' });
   menu.querySelectorAll('[data-j]').forEach(b => b.onclick = () => env({ t: 'retirer', j: +b.dataset.j })); menu.querySelectorAll('[data-v]').forEach(b => b.onclick = () => env({ t: 'but', v: b.dataset.v }));
 }

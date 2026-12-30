@@ -19,6 +19,7 @@ import * as G from '/jeu.js';
 import { $, esc } from '/commun.js';
 import { blason, choixCartes } from '/dessin.js';
 import { creerTable } from '/table.js';
+import { reglagesSon, son } from '/son.js';
 import { creerCommande, REGLES } from '/commande.js';
 let places = [{ nom: 'Joueur 1' }, { nom: 'Joueur 2' }, { bot: true }], but = 'missions', monde = null, g = null, minuteur, attente, confirmer = false;
 try { const s = JSON.parse(localStorage.getItem('corvaine')); if (s?.v === G.VERSION && s.phase === 'jeu') g = s; } catch { /* rien à reprendre */ }
@@ -36,11 +37,12 @@ $('#quitter').onclick = () => { if (confirmer) return quitter(); confirmer = tru
 function menu() {
   const M = $('#menu');
   M.innerHTML = `<h1>Autour d'un seul écran</h1><p>Chacun joue à son tour. Cache ta mission et tes cartes aux autres.</p><div class="panneau" style="display:grid;gap:10px">${places.map((p, i) => `<div class="place">${blason(i)}${p.bot ? '<b>Ordinateur</b>' : `<input data-nom="${i}" maxlength="12" aria-label="Nom du joueur ${i + 1}" value="${esc(p.nom)}">`}<button data-x="${i}" ${places.length < 3 ? 'disabled' : ''}>Retirer</button></div>`).join('')}<div class="deux"><button data-plus="h" ${places.length > 5 ? 'disabled' : ''}>Ajouter un joueur</button><button data-plus="b" ${places.length > 5 ? 'disabled' : ''}>Ajouter un ordinateur</button></div></div><h2>Choisis la carte</h2>${choixCartes(monde)}<div class="durees">${Object.entries(G.MODES).map(([v, m]) => `<button data-v="${v}" class="${v === but ? 'actif' : ''}">${m.n}<small>${m.d}</small></button>`).join('')}</div><button class="fort" id="go" ${monde ? '' : 'disabled'}>${monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button>${REGLES}<a href="/">Retour à l'accueil</a>`;
-  const sur = (s, f) => M.querySelectorAll(s).forEach(e => e.onclick = () => { f(e.dataset); menu(); });
+  const sur = (s, f) => M.querySelectorAll(s).forEach(e => e.onclick = () => { son('choix'); f(e.dataset); menu(); });
   M.querySelectorAll('[data-nom]').forEach(e => e.oninput = () => places[e.dataset.nom].nom = e.value);
   sur('[data-x]', d => places.splice(d.x, 1)); sur('[data-plus]', d => places.push(d.plus === 'h' ? { nom: 'Joueur ' + (places.length + 1) } : { bot: true })); sur('[data-monde]', d => monde = d.monde); sur('[data-v]', d => but = d.v);
   $('#go').onclick = () => { g = G.nouvellePartie(); g.local = true; g.but = but; g.monde = monde; places.forEach((p, i) => G.nouveauJoueur(g, p.bot ? { bot: true } : { nom: p.nom.trim() || 'Joueur ' + (i + 1) })); G.lancer(g); suite(); };
 }
+reglagesSon({ musique: true, pleinEcran: true });
 g ? suite() : menu();
 </script>
 </body>

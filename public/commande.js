@@ -3,13 +3,14 @@ import * as G from './jeu.js';
 import { esc } from './commun.js';
 import { blason } from './dessin.js';
 import { htmlBataille } from './table.js';
+import { son } from './son.js';
 const SUITE = { recruter: 'Passer aux conquêtes', conquerir: 'Terminer les conquêtes', manoeuvrer: 'Finir sans déplacer' };
 const DESSINS = { lance: 'M6 34L30 10M24 6L34 6 34 16 28 14Z', cheval: 'M9 34Q8 18 18 10L17 5 23 9Q32 13 33 24L28 26 22 21Q24 28 26 34Z', tour: 'M9 35V17H6V7H12V11H17V7H23V11H28V7H34V17H31V35H24V26H16V35Z', joker: 'M20 4L25 15 36 16 28 24 30 35 20 29 10 35 12 24 4 16 15 15Z' };
 const symbole = s => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${DESSINS[s]}" fill="${s === 'joker' ? '#ffd257' : '#f4e6c3'}" stroke="${s === 'lance' ? '#f4e6c3' : '#14272e'}" stroke-width="${s === 'lance' ? 3 : 1.5}" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const pl = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
 
 export function creerCommande({ panneau, envoyer, peindre, local = false }) {
-  let g, sel = -1, cible = -1, n = 1, choix = [], secrets = !local, cle = '', occ = false, vu = 0;
+  let g, sel = -1, cible = -1, n = 1, choix = [], secrets = !local, cle = '', occ = false, vu = 0, montre = 0;
   const raz = () => { sel = cible = -1; n = 1; };
   const k = () => g.moi, aMoi = () => g.phase === 'jeu' && g.tour === k(), moi = () => g.joueurs[k()];
   const min = () => g.occ ? 0 : 1, max = () => g.occ ? g.fiefs[g.occ.de].t - 1 : g.etape === 'recruter' ? g.renf : sel >= 0 ? g.fiefs[sel].t - 1 : 0;
@@ -19,7 +20,7 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     return g.fiefs.map((_, i) => i).filter(i => g.fiefs[i].o === k() && (E === 'recruter' ? g.renf > 0 : g.fiefs[i].t > 1 && voisins(i).length));
   }
   function clic(i) {
-    if (!g || !aMoi() || g.occ) return;
+    if (!g || !aMoi() || g.occ) return; son('clic');
     if (i < 0) raz();
     else if (g.etape === 'recruter') { sel = g.fiefs[i].o === k() ? i : -1; n = max(); }
     else if (sel >= 0 && actifs().includes(i)) { cible = i; n = max(); }
@@ -39,7 +40,7 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     }
     let h = `<h2>${g.etape === 'conquerir' ? 'Conquérir' : 'Manœuvrer'}</h2>`;
     if (g.etape === 'conquerir') {
-      const r = g.dernier; if (r && r.id > vu && r.k === k()) h += `<div>${htmlBataille(g, r)}</div>`;
+      const r = g.dernier; if (r && r.id > vu && r.k === k()) h += `<div>${htmlBataille(g, r, r.id === montre)}</div>`, montre = r.id;
       if (sel < 0) h += '<p>Touche le fief d\'où partent tes soldats.</p>'; else if (cible < 0) h += `<p>${fiche(sel)}</p><p>Touche maintenant le fief à attaquer.</p>`;
       else { const a = g.fiefs[sel].t - 1, c = Math.round(G.chance(a, g.fiefs[cible].t) * 100); h += `<p>${fiche(sel)} contre ${fiche(cible)}</p><p class="chance"><span class="barre"><i style="width:${c}%"></i></span><b>${c} %</b> de le prendre</p><div class="trois">${[1, 2, 3].map(d => `<button class="attaque" data-des="${d}" ${a < d ? 'disabled' : ''}>${pl(d, 'dé')}</button>`).join('')}</div><button class="attaque" data-assaut>Assaut jusqu'au bout</button>`; }
     } else if (sel < 0) h += '<p>Un seul déplacement entre fiefs reliés, puis ton tour se termine. Touche le fief de départ.</p>'; else if (cible < 0) h += `<p>${fiche(sel)}</p><p>Touche maintenant le fief d'arrivée.</p>`;
@@ -61,7 +62,7 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     peindre(g, g.occ && aMoi() ? { sel: g.occ.de, cible: g.occ.vers } : { sel, cible, actifs: actifs() });
   }
   panneau.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+    const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; son(d.carte ? 'choix' : 'clic');
     if (d.n) { n = Math.max(min(), Math.min(max(), n + +d.n)); return dessiner(); }
     if ('secrets' in d) { secrets = !secrets; choix = []; return dessiner(); }
     if (d.carte) { const i = +d.carte; choix = choix.includes(i) ? choix.filter(x => x !== i) : [...choix, i].slice(-3); return dessiner(); }

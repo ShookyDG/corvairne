@@ -34,9 +34,12 @@ Ouvre http://localhost:8787, ou l'adresse IP de l'ordinateur pour que les télé
 | `public/table.js`, `public/ecran.html` | Le grand écran |
 | `public/commande.js`, `public/jouer.html` | Le panneau du joueur et le téléphone |
 | `public/local.html` | Le mode un seul écran |
-| `public/commun.js` | La connexion et les bruitages |
+| `public/commun.js` | La connexion |
+| `public/effets.js` | Les effets visuels : armées, météo, volcan, feux d'artifice |
+| `public/son.js` | La musique et les bruitages |
+| `public/musique.mp3` | La musique d'ambiance, à remplacer par un fichier du même nom pour en changer |
 | `src/index.js` | Le serveur : salles, connexions, sauvegarde |
 
 Si tu changes la structure d'une partie sauvegardée, augmente `VERSION` dans `public/jeu.js`.
 
-Crédits : contours du monde Natural Earth (domaine public) ; polices Grenze Gotisch et Alegreya Sans (SIL Open Font License) ; QR code par `qrcode-generator` de Kazuhiko Arase (licence MIT).
+Crédits : musique « March of Empires » par NewPhilodendron68 ; contours du monde Natural Earth (domaine public) ; polices Grenze Gotisch et Alegreya Sans (SIL Open Font License) ; QR code par `qrcode-generator` de Kazuhiko Arase (licence MIT).
