@@ -15,7 +15,7 @@
 <script type="module">
 import * as G from '/jeu.js';
 import { $, esc, codeURL, connecter, sonner } from '/commun.js';
-import { blason, creerCarteVue } from '/dessin.js';
+import { blason, creerCarteVue, choixCartes } from '/dessin.js';
 import { creerCommande, REGLES } from '/commande.js';
 const code = codeURL(), menu = $('#menu'); if (code.length !== 4) location.replace('/');
 let jeton; try { jeton = localStorage.getItem('jeton'); } catch { /* stockage bloqué */ }
@@ -47,7 +47,8 @@ function inscription() {
   $('#ok').onclick = () => { const n = $('#nom').value.trim(); if (!n) { alerte('Écris ton prénom'); return $('#nom').focus(); } env({ t: 'rejoindre', jeton, nom: n, mai }); };
 }
 function attendre() {
-  menu.innerHTML = `<h1>La table se remplit</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><div class="durees">${Object.entries(G.MODES).map(([v, m]) => `<button data-v="${v}" class="${v === g.but ? 'actif' : ''}">${m.n}<small>${m.d}</small></button>`).join('')}</div><button class="fort" id="go">Commencer la partie</button>${REGLES}`;
+  menu.innerHTML = `<h1>La table se remplit</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><h2>Choisis la carte</h2>${choixCartes(g.monde)}<div class="durees">${Object.entries(G.MODES).map(([v, m]) => `<button data-v="${v}" class="${v === g.but ? 'actif' : ''}">${m.n}<small>${m.d}</small></button>`).join('')}</div><button class="fort" id="go" ${g.monde ? '' : 'disabled'}>${g.monde ? 'Commencer la partie' : 'Choisis d\'abord une carte'}</button>${REGLES}`;
+  menu.querySelectorAll('[data-monde]').forEach(b => b.onclick = () => env({ t: 'monde', v: b.dataset.monde }));
   $('#bot').onclick = () => env({ t: 'bot' }); $('#go').onclick = () => env({ t: 'lancer' });
   menu.querySelectorAll('[data-j]').forEach(b => b.onclick = () => env({ t: 'retirer', j: +b.dataset.j })); menu.querySelectorAll('[data-v]').forEach(b => b.onclick = () => env({ t: 'but', v: b.dataset.v }));
 }

@@ -1,10 +1,12 @@
 // Les règles des Bannières de Corvaine. Ce fichier tourne sur le serveur ET dans le navigateur (mode un seul écran).
-import { creerCarte, melanger, ROYAUMES } from './carte.js';
-export const VERSION = 2;
+import { creerCarte, melanger, CARTES } from './carte.js';
+export { CARTES };
+export const VERSION = 3;
 export const REGLAGES = {
   joueursMax: 6,
   soldats: { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 }, // armée de départ de chaque seigneur
   lots: [4, 6, 8, 10, 12, 15],                    // valeur des échanges successifs, puis +5 à chaque fois
+  tempetes: 4, eruptions: 3,                      // particularités des cartes Archipel et Braise
   cartesMax: 5,                                   // à partir de 5 cartes, l'échange est obligatoire
 };
 export const MODES = { missions: { n: 'Missions secrètes', d: 'Le premier qui accomplit la sienne' }, total: { n: 'Conquête totale', d: 'Le dernier seigneur debout' } };
@@ -14,38 +16,40 @@ export const MAISONS = [
   { n: 'Maison Prune', c: '#9a5bc4', e: 'lune' }, { n: 'Maison Givre', c: '#a9c4cf', e: 'etoile' },
 ];
 export const SYMBOLES = { lance: 'Lance', cheval: 'Cheval', tour: 'Tour', joker: 'Joker' };
+// Voisins d'un fief, sans les routes maritimes fermées par la tempête.
+export const voisins = (g, i) => g.fermees.length ? g.carte.fiefs[i].v.filter(j => !g.fermees.some(r => { const [a, b] = g.carte.routes[r]; return (a === i && b === j) || (a === j && b === i); })) : g.carte.fiefs[i].v;
 const mes = (g, k) => g.fiefs.map((f, i) => i).filter(i => g.fiefs[i].o === k);
 const duRoyaume = (g, r) => g.carte.fiefs.map((c, i) => i).filter(i => g.carte.fiefs[i].r === r);
 export const royaumeTenu = (g, k, r) => duRoyaume(g, r).every(i => g.fiefs[i].o === k);
 // Un royaume rapporte d'autant plus qu'il est grand et difficile à garder.
 export const bonusRoyaume = (g, r) => { const l = duRoyaume(g, r); return Math.max(2, Math.round((l.length + l.filter(i => g.carte.fiefs[i].v.some(j => g.carte.fiefs[j].r !== r)).length) / 2.6)); };
-export const renforts = (g, k) => Math.max(3, Math.floor(mes(g, k).length / 3)) + ROYAUMES.reduce((s, _, r) => s + (royaumeTenu(g, k, r) ? bonusRoyaume(g, r) : 0), 0);
+export const renforts = (g, k) => Math.max(3, Math.floor(mes(g, k).length / 3)) + g.carte.royaumes.reduce((s, _, r) => s + (royaumeTenu(g, k, r) ? bonusRoyaume(g, r) : 0), 0);
 
 // ---------- Missions secrètes ----------
-const GRAND = 24, SOLIDE = 18;
+const GRAND = g => Math.round(g.fiefs.length * .57), SOLIDE = g => Math.round(g.fiefs.length * .43);
 function creerMissions(g, k) {
   const m = [{ t: 'fiefs' }, { t: 'solide' }];
-  for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) { const n = duRoyaume(g, a).length + duRoyaume(g, b).length; if (n >= 13 && n <= 17) m.push({ t: 'royaumes', a, b }); }
+  for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) { const n = duRoyaume(g, a).length + duRoyaume(g, b).length; if (n >= g.fiefs.length * .29 && n <= g.fiefs.length * .42) m.push({ t: 'royaumes', a, b }); }
   if (g.joueurs.length > 2) g.joueurs.forEach((_, j) => { if (j !== k) m.push({ t: 'maison', j }); });
   return m;
 }
 const perdue = (g, k, m) => m.t === 'maison' && g.joueurs[m.j].mort && g.joueurs[m.j].par !== k; // la cible est tombée par la main d'un autre
 export function texteMission(g, k, m) {
-  if (m.t === 'fiefs' || perdue(g, k, m)) return `Tenir ${GRAND} fiefs`;
-  if (m.t === 'solide') return `Tenir ${SOLIDE} fiefs avec au moins 2 soldats sur chacun`;
-  if (m.t === 'royaumes') return `Tenir en entier ${ROYAUMES[m.a]} et ${ROYAUMES[m.b]}`;
+  if (m.t === 'fiefs' || perdue(g, k, m)) return `Tenir ${GRAND(g)} fiefs`;
+  if (m.t === 'solide') return `Tenir ${SOLIDE(g)} fiefs avec au moins 2 soldats sur chacun`;
+  if (m.t === 'royaumes') return `Tenir en entier ${g.carte.royaumes[m.a]} et ${g.carte.royaumes[m.b]}`;
   return `Prendre toi-même le dernier fief de la ${MAISONS[g.joueurs[m.j].mai].n}`;
 }
 export function progresMission(g, k, m) {
   const l = mes(g, k);
-  if (m.t === 'fiefs' || perdue(g, k, m)) return [l.length, GRAND];
-  if (m.t === 'solide') return [l.filter(i => g.fiefs[i].t >= 2).length, SOLIDE];
+  if (m.t === 'fiefs' || perdue(g, k, m)) return [l.length, GRAND(g)];
+  if (m.t === 'solide') return [l.filter(i => g.fiefs[i].t >= 2).length, SOLIDE(g)];
   if (m.t === 'royaumes') { const c = [...duRoyaume(g, m.a), ...duRoyaume(g, m.b)]; return [c.filter(i => g.fiefs[i].o === k).length, c.length]; }
   return [g.joueurs[m.j].mort ? 1 : 0, 1];
 }
 
 // ---------- Création ----------
-export const nouvellePartie = () => ({ v: VERSION, phase: 'salon', but: 'missions', joueurs: [], journal: [], n: 0 });
+export const nouvellePartie = () => ({ v: VERSION, phase: 'salon', but: 'missions', monde: null, joueurs: [], journal: [], n: 0 });
 const NOMS_BOT = ['Aldebert', 'Isaure', 'Gondran', 'Mahaut', 'Thibald', 'Ermeline'];
 export function nouveauJoueur(g, { jeton = '', nom, bot = false, mai }) {
   const libre = MAISONS.map((_, i) => i).filter(i => !g.joueurs.some(p => p.mai === i));
@@ -54,27 +58,37 @@ export function nouveauJoueur(g, { jeton = '', nom, bot = false, mai }) {
 }
 export function lancer(g, graine = Math.floor(Math.random() * 2 ** 31)) {
   const nj = g.joueurs.length; if (nj < 2) return 'Il faut au moins deux seigneurs : ajoute un adversaire';
-  const carte = creerCarte(graine), camps = nj === 2 ? [0, 1, -1] : g.joueurs.map((_, k) => k); // à deux, une armée neutre occupe un tiers de l'île
-  Object.assign(g, { phase: 'jeu', carte, saison: 1, etape: 'recruter', occ: null, dernier: null, journal: [], vainqueur: -1, lots: 0, renf: 0, conquis: false, force: false, defausse: [] });
+  if (!CARTES[g.monde]) return 'Choisis d\'abord une carte';
+  const carte = creerCarte(g.monde, graine), camps = nj === 2 ? [0, 1, -1] : g.joueurs.map((_, k) => k); // à deux, une armée neutre occupe un tiers de l'île
+  Object.assign(g, { phase: 'jeu', carte, saison: 1, etape: 'recruter', occ: null, dernier: null, journal: [], vainqueur: -1, lots: 0, renf: 0, conquis: false, force: false, defausse: [], fermees: [], feu: [] });
   g.fiefs = carte.fiefs.map(() => ({ o: -1, t: 1 }));
   melanger(g.fiefs.map((_, i) => i)).forEach((i, n) => g.fiefs[i].o = camps[n % camps.length]);
   for (const c of camps) { const l = mes(g, c); for (let n = REGLAGES.soldats[nj] - l.length; n > 0; n--) g.fiefs[l[Math.floor(Math.random() * l.length)]].t++; }
   g.paquet = melanger([...g.fiefs.map((_, f) => ({ f, s: ['lance', 'cheval', 'tour'][f % 3] })), { f: -1, s: 'joker' }, { f: -1, s: 'joker' }]);
   g.joueurs.forEach((p, k) => Object.assign(p, { cartes: [], mort: false, par: -1, auto: false, mission: g.but === 'missions' ? melanger(creerMissions(g, k).filter(m => { const [a, b] = progresMission(g, k, m); return a < b; }))[0] : null }));
-  g.tour = Math.floor(Math.random() * nj); g.premier = g.tour; debutTour(g); return null;
+  g.tour = Math.floor(Math.random() * nj); g.premier = g.tour; particularite(g); debutTour(g); return null;
 }
 function dire(g, t, k = -1) { g.journal.push({ id: ++g.n, t, k }); if (g.journal.length > 30) g.journal.shift(); }
+// À chaque tour de table : les tempêtes changent de place, ou le volcan frappe puis menace ailleurs.
+function particularite(g) {
+  if (g.monde === 'archipel') { g.fermees = melanger(g.carte.routes.map((_, i) => i)).slice(0, REGLAGES.tempetes); dire(g, `Les tempêtes ferment ${REGLAGES.tempetes} routes maritimes`); }
+  if (g.monde === 'braise') {
+    const morts = g.feu.reduce((s, i) => { const p = Math.floor(g.fiefs[i].t / 2); g.fiefs[i].t -= p; return s + p; }, 0);
+    if (g.feu.length) { g.frappe = (g.frappe || 0) + 1; dire(g, `Le volcan frappe : ${morts} soldat${morts > 1 ? 's' : ''} perdu${morts > 1 ? 's' : ''}`); }
+    g.feu = melanger(g.fiefs.map((_, i) => i)).slice(0, REGLAGES.eruptions); dire(g, `Le volcan menace ${g.feu.map(i => g.carte.fiefs[i].n).join(', ')}`);
+  }
+}
 function debutTour(g) { const k = g.tour; Object.assign(g, { etape: 'recruter', renf: renforts(g, k), conquis: false, force: false, occ: null }); dire(g, `${g.joueurs[k].nom} reçoit ${g.renf} soldats`, k); }
 function finTour(g) {
   const p = g.joueurs[g.tour];
   if (g.conquis) { if (!g.paquet.length) { g.paquet = melanger(g.defausse); g.defausse = []; } if (g.paquet.length) p.cartes.push(g.paquet.pop()); }
-  do { g.tour = (g.tour + 1) % g.joueurs.length; if (g.tour === g.premier) g.saison++; } while (g.joueurs[g.tour].mort);
+  do { g.tour = (g.tour + 1) % g.joueurs.length; if (g.tour === g.premier) { g.saison++; particularite(g); } } while (g.joueurs[g.tour].mort);
   debutTour(g);
 }
 function finir(g, k, t) { g.phase = 'fin'; g.vainqueur = k; g.occ = null; dire(g, t, k); }
 function verifier(g) {
   if (g.phase !== 'jeu' || g.occ) return; const k = g.tour, p = g.joueurs[k];
-  if (g.joueurs.filter(q => !q.mort).length === 1 && !(g.joueurs.length > 2 && g.fiefs.some(f => f.o < 0))) return finir(g, k, `${p.nom} règne sur toute l'île`);
+  if (g.joueurs.filter(q => !q.mort).length === 1 && !(g.joueurs.length > 2 && g.fiefs.some(f => f.o < 0))) return finir(g, k, `${p.nom} règne sur ${CARTES[g.monde].lieu}`);
   if (p.mission) { const [a, b] = progresMission(g, k, p.mission); if (a >= b) finir(g, k, `${p.nom} accomplit sa mission : ${texteMission(g, k, p.mission).toLowerCase()}`); }
 }
 
@@ -109,8 +123,8 @@ function apresOccupation(g) { g.occ = null; if (g.joueurs[g.tour].cartes.length 
 export const automatique = p => p.bot || p.auto;
 
 // ---------- Ce qui est permis (sert aussi à éclairer la carte) ----------
-export const cibles = (g, k, de) => g.carte.fiefs[de].v.filter(i => g.fiefs[i].o !== k);
-export function relies(g, k, de) { const s = [de]; for (const i of s) for (const j of g.carte.fiefs[i].v) if (g.fiefs[j].o === k && !s.includes(j)) s.push(j); return s.slice(1); }
+export const cibles = (g, k, de) => voisins(g, de).filter(i => g.fiefs[i].o !== k);
+export function relies(g, k, de) { const s = [de]; for (const i of s) for (const j of voisins(g, i)) if (g.fiefs[j].o === k && !s.includes(j)) s.push(j); return s.slice(1); }
 export const echangePermis = g => g.etape === 'recruter' && (!g.force || g.joueurs[g.tour].cartes.length >= REGLAGES.cartesMax);
 
 // Exécute l'action d'un joueur. Renvoie un message d'erreur, ou null si tout va bien.
@@ -120,6 +134,7 @@ function executer(g, k, m) {
   if (g.phase === 'salon') {
     if (m.t === 'bot') { if (g.joueurs.length >= REGLAGES.joueursMax) return 'La table est complète'; nouveauJoueur(g, { bot: true }); return null; }
     if (m.t === 'retirer') { if (!g.joueurs[m.j]?.bot) return 'Impossible'; g.joueurs.splice(m.j, 1); return null; }
+    if (m.t === 'monde') { if (!Object.hasOwn(CARTES, m.v)) return 'Carte inconnue'; g.monde = String(m.v); return null; }
     if (m.t === 'but') { if (!Object.hasOwn(MODES, m.v)) return 'Mode inconnu'; g.but = String(m.v); return null; }
     if (m.t === 'lancer') return lancer(g);
     return 'La partie n\'a pas commencé';
@@ -152,14 +167,14 @@ function executer(g, k, m) {
 }
 
 // ---------- Seigneurs gérés par l'ordinateur ----------
-const ennemis = (g, k, i) => g.carte.fiefs[i].v.reduce((s, j) => s + (g.fiefs[j].o !== k ? g.fiefs[j].t : 0), 0), bord = (g, k, i) => g.carte.fiefs[i].v.some(j => g.fiefs[j].o !== k);
+const ennemis = (g, k, i) => voisins(g, i).reduce((s, j) => s + (g.fiefs[j].o !== k ? g.fiefs[j].t : 0), 0), bord = (g, k, i) => voisins(g, i).some(j => g.fiefs[j].o !== k);
 function interet(g, k, i) {
   const r = g.carte.fiefs[i].r, f = g.fiefs[i], l = duRoyaume(g, r), m = g.joueurs[k].mission; let v = 1 + 3 * (l.filter(j => g.fiefs[j].o === k).length / l.length) ** 2;
   if (f.o >= 0) { v += .3; if (royaumeTenu(g, f.o, r)) v += 2; const n = mes(g, f.o).length; if (n <= 3) v += 1.2 + g.joueurs[f.o].cartes.length * .4; }
   if (m?.t === 'royaumes' && (m.a === r || m.b === r)) v += 2; if (m?.t === 'maison' && m.j === f.o) v += 1.5; return v;
 }
 function meilleure(g, k, plus, seuil) {
-  let b = null; for (const de of mes(g, k)) { const n = g.fiefs[de].t - 1 + plus; if (n < 1) continue; for (const vers of cibles(g, k, de)) { const c = chance(n, g.fiefs[vers].t); if (c < seuil) continue; const s = c * interet(g, k, vers) + Math.random() * .2; if (!b || s > b.s) b = { s, de, vers }; } } return b;
+  let b = null; for (const de of mes(g, k)) { const n = g.fiefs[de].t - 1 + plus; if (n < 1) continue; for (const vers of cibles(g, k, de)) { const c = chance(n, g.fiefs[vers].t); if (c < seuil) continue; const s = c * interet(g, k, vers) * (g.feu.includes(vers) ? .7 : 1) * (g.feu.includes(de) ? .85 : 1) + Math.random() * .2; if (!b || s > b.s) b = { s, de, vers }; } } return b;
 }
 export function jouerBot(g) {
   const k = g.tour, p = g.joueurs[k], M = mes(g, k), F = g.fiefs;

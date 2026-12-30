@@ -15,7 +15,7 @@ section { display: grid; gap: 10px; } form { display: flex; gap: 8px; } #code { 
 <div id="fond" aria-hidden="true"></div>
 <main>
   <h1>Les Bannières de Corvaine</h1>
-  <section class="panneau"><p>Conquiers une île nouvelle à chaque partie. De 2 à 6 seigneurs, humains ou non.</p>
+  <section class="panneau"><p>Quatre cartes à conquérir, dont la Terre. De 2 à 6 seigneurs, humains ou non.</p>
     <button class="fort" id="creer">Jouer avec la TV et les téléphones</button><a href="/local" style="display:contents"><button>Jouer sur cet écran</button></a></section>
   <section class="panneau"><b>Rejoindre une partie</b><form id="f"><input id="code" maxlength="4" placeholder="CODE" aria-label="Code de la partie" autocomplete="off" required pattern="[A-Za-z]{4}"><button>Rejoindre</button></form><p id="err" role="alert"></p></section>
 </main>
@@ -23,7 +23,7 @@ section { display: grid; gap: 10px; } form { display: flex; gap: 8px; } #code { 
 import { $ } from '/commun.js';
 import { creerCarteVue } from '/dessin.js';
 import { nouvellePartie, nouveauJoueur, lancer } from '/jeu.js';
-const g = nouvellePartie(); for (let i = 0; i < 6; i++) nouveauJoueur(g, { bot: true }); lancer(g); creerCarteVue($('#fond'))(g); $('#fond svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
+const g = nouvellePartie(); for (let i = 0; i < 6; i++) nouveauJoueur(g, { bot: true }); g.monde = 'corvaine'; lancer(g); creerCarteVue($('#fond'))(g); $('#fond svg').setAttribute('preserveAspectRatio', 'xMidYMid slice');
 $('#creer').onclick = async () => {
   $('#creer').disabled = true;
   try { const r = await fetch('/api/partie', { method: 'POST' }); if (!r.ok) throw 0; location.href = '/ecran?c=' + (await r.json()).code; }

@@ -1,6 +1,6 @@
 # Les Bannières de Corvaine
 
-Jeu de conquête médiéval pour 2 à 6 seigneurs, humains ou gérés par l'ordinateur. L'île (42 fiefs, 6 royaumes) change à chaque partie. Règles classiques de conquête aux dés : renforts, attaques à 3 dés contre 2, cartes à échanger, missions secrètes ou conquête totale.
+Jeu de conquête médiéval pour 2 à 6 seigneurs, humains ou gérés par l'ordinateur. Quatre cartes au choix : l'île de Corvaine, le monde, l'Archipel des Tempêtes (routes maritimes fermées à chaque tour de table) et les Terres de Braise (un volcan menace des fiefs). Règles classiques de conquête aux dés : renforts, attaques à 3 dés contre 2, cartes à échanger, missions secrètes ou conquête totale.
 
 - **TV + téléphones** : la carte s'affiche sur le grand écran, chacun joue depuis son téléphone.
 - **Un seul écran** : chacun joue à son tour sur le même appareil. La partie est gardée dans le navigateur.
@@ -28,7 +28,8 @@ Ouvre http://localhost:8787, ou l'adresse IP de l'ordinateur pour que les télé
 | Fichier | Contenu |
 | --- | --- |
 | `public/jeu.js` | Les règles, les réglages (`REGLAGES`), les missions, les cartes et les robots |
-| `public/carte.js` | La fabrication de l'île, les noms des fiefs et des royaumes |
+| `public/carte.js` | La liste des cartes (`CARTES`), leur fabrication, les noms des fiefs et des royaumes |
+| `public/terre.js` | Les données de la carte du monde, fabriquées par `outils/terre.mjs` |
 | `public/dessin.js` | Le dessin de la carte et des blasons |
 | `public/table.js`, `public/ecran.html` | Le grand écran |
 | `public/commande.js`, `public/jouer.html` | Le panneau du joueur et le téléphone |
@@ -38,4 +39,4 @@ Ouvre http://localhost:8787, ou l'adresse IP de l'ordinateur pour que les télé
 
 Si tu changes la structure d'une partie sauvegardée, augmente `VERSION` dans `public/jeu.js`.
 
-Crédits : polices Grenze Gotisch et Alegreya Sans (SIL Open Font License) ; QR code par `qrcode-generator` de Kazuhiko Arase (licence MIT).
+Crédits : contours du monde Natural Earth (domaine public) ; polices Grenze Gotisch et Alegreya Sans (SIL Open Font License) ; QR code par `qrcode-generator` de Kazuhiko Arase (licence MIT).

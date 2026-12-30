@@ -17,7 +17,7 @@ export function creerTable({ carte, seigneurs, chronique, bandeau, bataille }, o
     const neuf = avant && g.dernier && avant.dernier?.id !== g.dernier.id;
     peindre(g, choix ?? { trait: neuf ? [g.dernier.de, g.dernier.vers] : null }); seigneurs.innerHTML = listeJoueurs(g);
     chronique.innerHTML = g.journal.slice(-7).reverse().map(j => `<li>${esc(j.t)}</li>`).join('');
-    bandeau.innerHTML = g.phase === 'fin' ? `<b>${esc(g.joueurs[g.vainqueur].nom)} règne sur Corvaine</b>` : `<span>Tour ${g.saison}</span><b>${esc(g.joueurs[g.tour].nom)} ${ETAPES[g.etape]}</b><span>Prochain lot de cartes : ${G.valeurLot(g)} soldats</span>`;
+    bandeau.innerHTML = g.phase === 'fin' ? `<b>${esc(g.joueurs[g.vainqueur].nom)} règne sur ${G.CARTES[g.monde].lieu}</b>` : `<span>Tour ${g.saison}</span><b>${esc(g.joueurs[g.tour].nom)} ${ETAPES[g.etape]}</b><span>Prochain lot de cartes : ${G.valeurLot(g)} soldats</span>`;
     if (neuf) { bataille.innerHTML = htmlBataille(g, g.dernier); bataille.hidden = false; clearTimeout(minuteur); minuteur = setTimeout(() => bataille.hidden = true, 2600); }
     if (avant !== g) sonner(avant, g); avant = g;
   };
