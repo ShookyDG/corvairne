@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Les Bannières de Corvaine · Joueur</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+#app { max-width: 520px; margin: 0 auto; padding: 10px 10px calc(80px + env(safe-area-inset-bottom)); display: grid; gap: 12px; } #app h1 { font-size: 46px; padding-top: 12px; }
+.fenetre { overflow: auto; border-radius: 12px; position: relative; aspect-ratio: 10 / 7; background: #1c5560; } .fenetre > div { width: 100%; } .fenetre.zoom > div { width: 200%; } .fenetre:not(.zoom) .royaumes { display: none; } .loupe { justify-self: end; min-height: 40px; font-size: 14px; margin-top: -4px; }
+.maisons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .maisons button { display: grid; justify-items: center; font-size: 14px; padding: 8px 2px; } .maisons .blason { font-size: 24px; } .salon li { display: flex; align-items: center; gap: 10px; padding: 5px 0; } .salon li b { flex: 1; } .salon li button { min-height: 40px; padding: 4px 12px; } .durees { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .durees small { display: block; font-weight: 400; } .pile { display: grid; gap: 12px; }
+</style>
+</head>
+<body>
+<div id="app"><div id="menu" class="pile"></div><div id="jeu" class="pile" hidden><div class="fenetre"><div id="carte"></div></div><button class="loupe">Agrandir et voir les royaumes</button><div class="commande" id="panneau"></div><div id="regles"></div></div></div><div id="msg" role="alert" hidden></div>
+<script type="module">
+import * as G from '/jeu.js';
+import { $, esc, codeURL, connecter, sonner } from '/commun.js';
+import { blason, creerCarteVue } from '/dessin.js';
+import { creerCommande, REGLES } from '/commande.js';
+const code = codeURL(), menu = $('#menu'); if (code.length !== 4) location.replace('/');
+let jeton; try { jeton = localStorage.getItem('jeton'); } catch { /* stockage bloqué */ }
+if (!jeton) { jeton = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('jeton', jeton); } catch { /* idem */ } }
+let g = null, mai = -1, inscrit = false, prises = [], attente;
+const alerte = (t, reste) => { const e = $('#msg'); e.textContent = t; e.hidden = false; clearTimeout(attente); if (!reste) attente = setTimeout(() => e.hidden = true, 2500); };
+const env = connecter(code, {
+  ouvert: () => env({ t: 'rejoindre', jeton }),
+  etat: o => { if (o) $('#msg').hidden = true; else alerte('Connexion perdue, on réessaie…', true); },
+  recu: m => {
+    if (m.t === 'erreur') return alerte(m.m);
+    if (m.t === 'absente') { menu.innerHTML = '<h1>Partie introuvable</h1><p>Vérifie le code sur le grand écran.</p><a href="/">Entrer un autre code</a>'; return; }
+    if (m.t === 'inconnu') { inscrit = true; return inscription(); }
+    prises = m.g.joueurs.map(p => p.mai);
+    if (m.g.moi < 0) { if (inscrit) inscription(); return; }
+    const avant = g; g = m.g; const salon = g.phase === 'salon'; menu.hidden = !salon; $('#jeu').hidden = salon;
+    if (salon) return attendre(); commande.maj(g); sonner(avant, g);
+    if (avant && g.tour === g.moi && avant.tour !== g.moi) { navigator.vibrate?.([40, 60, 90]); scrollTo(0, 0); }
+  },
+});
+const peindre = creerCarteVue($('#carte'), { noms: true, clic: i => commande.clic(i) }), commande = creerCommande({ panneau: $('#panneau'), envoyer: env, peindre });
+$('#regles').innerHTML = REGLES;
+$('.loupe').onclick = e => { const f = $('.fenetre'), z = f.classList.toggle('zoom'); e.target.textContent = z ? 'Voir toute la carte' : 'Agrandir et voir les royaumes'; if (z) f.scrollTo(f.clientWidth / 2, f.clientHeight / 2); };
+function inscription() {
+  const nom = $('#nom')?.value || '', focus = document.activeElement?.id === 'nom'; if (mai < 0 || prises.includes(mai)) mai = G.MAISONS.findIndex((_, i) => !prises.includes(i));
+  menu.innerHTML = `<h1>Qui es-tu, seigneur ?</h1><input id="nom" maxlength="12" placeholder="Ton prénom" aria-label="Ton prénom" autocomplete="off" value="${esc(nom)}"><div class="maisons">${G.MAISONS.map((m, i) => `<button data-i="${i}" class="${i === mai ? 'actif' : ''}" ${prises.includes(i) ? 'disabled' : ''}>${blason(i)}${m.n.replace('Maison ', '')}</button>`).join('')}</div><button class="fort" id="ok">Lever ma bannière</button>${REGLES}`;
+  if (focus) $('#nom').focus();
+  menu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { mai = +b.dataset.i; inscription(); });
+  $('#ok').onclick = () => { const n = $('#nom').value.trim(); if (!n) { alerte('Écris ton prénom'); return $('#nom').focus(); } env({ t: 'rejoindre', jeton, nom: n, mai }); };
+}
+function attendre() {
+  menu.innerHTML = `<h1>La table se remplit</h1><ul class="panneau salon">${g.joueurs.map((p, i) => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b>${p.bot ? `<button data-j="${i}">Retirer</button>` : ''}</li>`).join('')}</ul><button id="bot" ${g.joueurs.length >= 6 ? 'disabled' : ''}>Ajouter un adversaire ordinateur</button><div class="durees">${Object.entries(G.MODES).map(([v, m]) => `<button data-v="${v}" class="${v === g.but ? 'actif' : ''}">${m.n}<small>${m.d}</small></button>`).join('')}</div><button class="fort" id="go">Commencer la partie</button>${REGLES}`;
+  $('#bot').onclick = () => env({ t: 'bot' }); $('#go').onclick = () => env({ t: 'lancer' });
+  menu.querySelectorAll('[data-j]').forEach(b => b.onclick = () => env({ t: 'retirer', j: +b.dataset.j })); menu.querySelectorAll('[data-v]').forEach(b => b.onclick = () => env({ t: 'but', v: b.dataset.v }));
+}
+</script>
+</body>
+</html>
