@@ -1,0 +1,29 @@
+// La leçon de ce jeu : ses étapes, dans l'ordre. Le moteur est dans tuto.js.
+import * as G from '/jeu.js';
+import { $ } from '/commun.js';
+import { creerTable } from '/table.js';
+import { creerCommande } from '/commande.js';
+import { reglagesSon } from '/son.js';
+import { creerTuto } from '/tuto.js';
+const g = G.nouvellePartie(); g.local = true; g.monde = 'corvaine'; G.nouveauJoueur(g, { nom: 'Toi', mai: 0 }); G.nouveauJoueur(g, { bot: true, mai: 1 }); G.nouveauJoueur(g, { bot: true, mai: 2 }); G.lancer(g);
+const F = g.fiefs, C = g.carte.fiefs, n = i => `<b>${C[i].n}</b>`, de = f => (f - .5) / 6; // de(5) impose un dé de 5
+// A est ton fief de départ, B le fief que tu vas prendre.
+const A = C.map((c, i) => [Math.hypot(c.x - 500, c.y - 350), i]).filter(([, i]) => C[i].v.length > 3).sort((a, b) => a[0] - b[0])[0][1], B = C[A].v[0], D = C[A].v[1];
+const poser = o => { Object.assign(g, { tour: 0, premier: 0, occ: null, force: false, phase: 'jeu' }, o); g.joueurs[0].mission = { t: 'fiefs' }; F[A] = { o: 0, t: F[A].o === 0 ? F[A].t : 4 }; }, saute = (...l) => l.map(i => `.pions > g:nth-child(${i + 1}) .pion { animation: tuto-saut .55s infinite alternate !important; }`).join('') + '@keyframes tuto-saut { to { transform: scale(1.4); } }';
+const table = creerTable({ carte: $('#carte'), seigneurs: $('#seigneurs'), chronique: $('#chronique'), bandeau: $('#bandeau'), bataille: $('#bataille') }, { clic: i => commande.clic(i) }), commande = creerCommande({ panneau: $('#panneau'), peindre: (v, c) => table(v, c), envoyer: m => tuto.envoyer(m) });
+const etapes = [
+  { t: 'Bienvenue à Corvaine', d: 'Tu diriges la maison rouge. En quelques minutes, tu vas jouer toi-même un tour complet. Rien ne presse, et tu ne peux pas perdre.', prep: () => { poser({ etape: 'recruter', renf: 5 }); F[A].t = 4; F[B] = { o: 1, t: 4 }; F[D] = { o: 0, t: 1 }; } },
+  { t: 'La carte', d: 'L\'île est découpée en <b>fiefs</b>. Le nombre sur chaque écu, ce sont ses soldats. Les pointillés séparent les <b>royaumes</b>. Tiens un royaume en entier et tu reçois son bonus à chaque tour, par exemple +5.' },
+  { t: 'Ta mission secrète', d: 'Elle est affichée dans ton panneau. Le premier qui accomplit la sienne gagne. En mode Conquête totale, il n\'y a pas de mission : il faut prendre toute l\'île.', montre: '.coffret' },
+  { t: 'Placer tes renforts', d: () => `Chaque tour commence par des soldats gratuits : 1 pour 3 fiefs, 3 au minimum, plus tes bonus. Touche ${n(A)}, le fief qui bouge sur la carte, puis place tes 5 soldats.`, css: () => saute(A), attend: m => m.t === 'recruter' ? m.f === A || `Pour la leçon, renforce plutôt ${C[A].n}.` : false, fini: () => !g.renf, encore: 'Il t\'en reste à placer.', indice: 'Place d\'abord tes soldats.' },
+  { t: 'Passer à l\'attaque', d: 'Tes renforts sont posés. Appuie sur « Passer aux conquêtes ».', montre: '[data-env="suite"]', attend: m => m.t === 'suite', bravo: 'En avant !', pause: 900 },
+  { t: 'Lancer les dés', d: () => `Touche ${n(A)}, puis son voisin ${n(B)}. Attaque avec <b>3 dés</b>. On compare les plus forts deux à deux : le plus faible perd un soldat, et une égalité profite au défenseur.`, css: () => saute(A, B), attend: m => m.t !== 'attaquer' ? false : m.de !== A || m.vers !== B ? `Attaque ${C[B].n} depuis ${C[A].n}.` : m.des !== 3 || m.assaut ? 'Choisis le bouton « 3 dés » pour voir un seul lancer.' : true, hasards: [6, 5, 2, 4, 3].map(de), indice: 'Choisis ton fief, puis la cible.', bravo: '6 contre 4 et 5 contre 3 : le défenseur perd deux soldats.', pause: 3600 },
+  { t: 'L\'assaut', d: () => `Il reste 2 défenseurs à ${n(B)}. Choisis de nouveau la cible si besoin, puis « Assaut jusqu'au bout » : les dés roulent tout seuls jusqu'à la victoire, ou jusqu'à ton dernier soldat disponible.`, css: () => saute(A, B), attend: m => m.t !== 'attaquer' ? false : m.de !== A || m.vers !== B ? `Attaque ${C[B].n} depuis ${C[A].n}.` : m.assaut || 'Cette fois, utilise « Assaut jusqu\'au bout ».', hasards: [6, 6, 3, 2, 1].map(de), indice: 'Lance l\'assaut.', bravo: 'Fief conquis !', pause: 3200 },
+  { t: 'Occuper le fief', d: () => `Choisis combien de soldats supplémentaires entrent à ${n(B)}. Pense aux deux côtés : un fief presque vide se fait reprendre facilement.`, montre: '[data-occuper]', attend: m => m.t === 'occuper' },
+  { t: 'Les cartes', d: 'Prendre au moins un fief dans ton tour rapporte <b>une carte</b>. Trois symboles identiques, ou trois différents, s\'échangent contre des soldats, de plus en plus nombreux. Touche tes trois cartes, puis « Échanger ».', montre: '.cartes', prep: () => { poser({ etape: 'recruter', renf: 3, lots: 0 }); g.joueurs[0].cartes = [{ f: A, s: 'lance' }, { f: B, s: 'cheval' }, { f: D, s: 'tour' }]; }, attend: m => m.t === 'echanger', indice: 'Commence par échanger tes cartes.', bravo: '4 soldats, et 2 de plus car une carte montre un de tes fiefs.', pause: 2800 },
+  { t: 'Une dernière manœuvre', d: 'Un tour se termine par <b>un seul déplacement</b> entre deux de tes fiefs reliés. Il sert à ramener vers la frontière les soldats restés à l\'arrière. Touche un départ, une arrivée, puis valide. Tu peux aussi finir sans déplacer.', prep: () => { poser({ etape: 'manoeuvrer', renf: 0, conquis: false }); F[A].t = Math.max(F[A].t, 5); }, attend: m => m.t === 'manoeuvrer' || m.t === 'suite', bravo: 'Ton tour est fini.' },
+  { t: 'Tu sais jouer !', d: 'Retiens trois choses : garde tes frontières solides, prends un fief par tour pour avoir une carte, et surveille qui tient presque un royaume. Les autres cartes ajoutent des tempêtes ou un volcan, expliqués dans « Comment jouer ».', prep: () => poser({ etape: 'conquerir' }) },
+];
+reglagesSon({ musique: true });
+const tuto = creerTuto({ coach: $('#coach'), etapes, agir: m => G.agir(g, 0, m), rendre: () => { const v = structuredClone(G.vue(g, 0)); commande.maj(v); } });
+window.__tuto = { g, G, tuto, A, B };

@@ -38,6 +38,9 @@ Ouvre http://localhost:8787, ou l'adresse IP de l'ordinateur pour que les télé
 | `public/effets.js` | Les effets visuels : armées, météo, volcan, feux d'artifice |
 | `public/son.js` | La musique et les bruitages |
 | `public/musique.mp3` | La musique d'ambiance, à remplacer par un fichier du même nom pour en changer |
+| `public/lecon.js`, `public/tuto.html` | Le tutoriel : les étapes et leurs textes |
+| `public/tuto.js` | Le moteur du tutoriel |
+| `public/eveil.js` | Empêche l'écran de s'éteindre |
 | `src/index.js` | Le serveur : salles, connexions, sauvegarde |
 
 Si tu changes la structure d'une partie sauvegardée, augmente `VERSION` dans `public/jeu.js`.

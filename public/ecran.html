@@ -15,6 +15,7 @@
 <div class="table" id="table" hidden><div class="bandeau" id="bandeau"></div><div class="zone"><div class="c" id="carte"></div><div class="bataille" id="bataille" hidden></div></div><aside class="cote"><ul class="seigneurs" id="seigneurs"></ul><ul class="chronique" id="chronique"></ul></aside></div>
 <div id="msg" role="alert" hidden></div>
 <script type="module">
+import '/eveil.js';
 import { $, esc, codeURL, connecter } from '/commun.js';
 import { MAISONS } from '/jeu.js';
 import { blason, choixCartes } from '/dessin.js';
@@ -34,7 +35,6 @@ connecter(code, {
     $('#salon').innerHTML = `<div class="qr">${q.createSvgTag({ scalable: true, margin: 0 })}</div><div><h1>Les Bannières de Corvaine</h1><p>Scannez avec vos téléphones, ou allez sur <b>${esc(location.host)}</b> et entrez</p><div class="gros">${code}</div><ul>${g.joueurs.map(p => `<li>${blason(p.mai)}<b>${esc(p.nom)}</b><small>${MAISONS[p.mai].n}${p.bot ? ' · ordinateur' : ''}</small></li>`).join('') || '<li class="doux">En attente des seigneurs…</li>'}</ul></div><div class="cartes-tv">${choixCartes(g.monde, 'div')}</div>`;
   },
 });
-try { navigator.wakeLock?.request('screen').catch(() => {}); } catch { /* écran non verrouillable */ }
 </script>
 </body>
 </html>
