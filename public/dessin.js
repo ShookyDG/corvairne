@@ -1,7 +1,7 @@
 // Dessine la carte de Corvaine en SVG et les blasons des maisons.
 import { L, H, CARTES, creerCarte } from './carte.js';
 import { TRACES } from './terre.js';
-import { MAISONS, bonusRoyaume, nocturne, MORTS } from './jeu.js';
+import { MAISONS, bonusRoyaume, nocturne, royal, LIEUX, MORTS } from './jeu.js';
 const EMBLEMES = {
   tour: 'M-6 8V-3H-8V-8H-5V-6H-2V-8H2V-6H5V-8H8V-3H6V8H2V3H-2V8Z',
   poisson: 'M-9 0Q-2-8 5 0L9-5V5L5 0Q-2 8-9 0Z',
@@ -26,10 +26,17 @@ let grain; function grainImage() {
 }
 let numero = 0;
 export const THEMES = { corvaine: ['#1c5560', '#2a6d78', '#3b8791', '#2f7480'], terre: ['#1b4663', '#245877', '#33708f', '#2b6283'], archipel: ['#1b4f5e', '#2c7f86', '#56aaa3', '#3a7685'], braise: ['#2a2433', '#43303f', '#6b3f45', '#3b3244'] };
-export const themeDe = g => nocturne(g) ? ['#101a2e', '#1c2c44', '#33475c', '#2a3d55'] : THEMES[g.monde];
+export const themeDe = g => nocturne(g) ? ['#101a2e', '#1c2c44', '#33475c', '#2a3d55'] : royal(g) ? ['#2a1d3d', '#3d2b57', '#5d4579', '#493566'] : THEMES[g.monde];
 export const VERDATRE = '#7d9440';
 const CRANE = '<path d="M-11-22Q-12-38 0-38 12-38 11-22L7-19V-13H-7V-19Z" fill="#e9ecc9" stroke="#141a10" stroke-width="2.200" stroke-linejoin="round"/><circle cx="-4.500" cy="-26" r="3" fill="#141a10"/><circle cx="4.500" cy="-26" r="3" fill="#141a10"/><path d="M-3-18V-14M0-18V-14M3-18V-14" stroke="#141a10" stroke-width="1.300"/>';
 const TOMBE = '<ellipse cy="12" rx="27" ry="7" fill="#0a0f14" opacity=".55"/><path d="M-22 11V-4Q-22-14-13-14-4-14-4-4V11ZM5 11V-8M-1-2H11" fill="#8f98a3" stroke="#10161c" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 11V-8M-1-2H11" stroke="#c5ccd3" stroke-width="4" stroke-linecap="round"/><path d="M13 11V1Q13-6 19-6 25-6 25 1V11Z" fill="#767f8b" stroke="#10161c" stroke-width="2.500"/><path d="M-17-3H-9M-17 2H-9" stroke="#4d5661" stroke-width="2"/>';
+// Dessins du Trône Vacant : le siège de pierre, le château et l'étal du marché.
+const PLACES = {
+  trone: '<ellipse cy="15" rx="26" ry="6" fill="#0a0714" opacity=".55"/><path d="M-22 15V9H22V15ZM-17 9V4H17V9Z" fill="#8d86a6" stroke="#171026" stroke-width="2.2" stroke-linejoin="round"/><path d="M-12 4V-20Q0-31 12-20V4Z" fill="#b9b2cf" stroke="#171026" stroke-width="2.2" stroke-linejoin="round"/><path d="M-7.500-6V-17Q0-24 7.500-17V-6Z" fill="#8a2f4a" stroke="#171026" stroke-width="1.400"/><path d="M-16 4V-6H-10V4ZM10 4V-6H16V4Z" fill="#a59dbf" stroke="#171026" stroke-width="2"/><path d="M-10-4H10V4H-10Z" fill="#a83a58" stroke="#171026" stroke-width="1.600"/><path d="M-9-28L-11-39-5-34 0-42 5-34 11-39 9-28Z" fill="#ffc94d" stroke="#3a2208" stroke-width="1.800" stroke-linejoin="round"/>',
+  chateau: '<ellipse cy="13" rx="26" ry="6" fill="#0a0714" opacity=".5"/><path d="M-13 12V-5H-9V-1H-5V-5H-2V-1H2V-5H5V-1H9V-5H13V12Z" fill="#cfc4ae" stroke="#1b1410" stroke-width="2" stroke-linejoin="round"/><path d="M-23 13V-13H-19V-9H-16V-13H-13V-9H-10V13ZM10 13V-9H13V-13H16V-9H19V-13H23V13Z" fill="#e6dcc6" stroke="#1b1410" stroke-width="2" stroke-linejoin="round"/><path d="M-4 12V6Q0 1 4 6V12Z" fill="#33231a"/><path d="M-16.500-13V-27L-6-23-16.500-19" fill="#ffc94d" stroke="#1b1410" stroke-width="1.600" stroke-linejoin="round"/><path d="M-17-3V2M17-3V2" stroke="#33231a" stroke-width="2.600"/>',
+  marche: '<ellipse cy="13" rx="23" ry="5" fill="#0a0714" opacity=".5"/><path d="M-17 12V-5M17 12V-5" stroke="#4a2f1c" stroke-width="3.500"/><path d="M-19 3H19V12H-19Z" fill="#9a6234" stroke="#1b1410" stroke-width="1.800"/><path d="M-22-5L-17-17H17L22-5Z" fill="#fff3d6" stroke="#1b1410" stroke-width="1.800" stroke-linejoin="round"/><path d="M-13.500-5L-10.500-17H-3.500L-4.500-5ZM4.500-5L3.500-17H10.500L13.500-5Z" fill="#2f8f7a"/><circle cx="-8" cy="1" r="4" fill="#ffc94d" stroke="#6b3f10" stroke-width="1.300"/><circle cx="0" cy="1" r="4" fill="#ffc94d" stroke="#6b3f10" stroke-width="1.300"/><circle cx="8" cy="1" r="4" fill="#ffc94d" stroke="#6b3f10" stroke-width="1.300"/>',
+};
+export const lieu = t => `<svg class="lieu" viewBox="-26 -44 52 66" aria-hidden="true">${PLACES[t]}</svg>`;
 const COULEURS = ['#c9804a', '#6f9ec2', '#7fae6b', '#d6b95a', '#a883bd', '#c9c2b0'];
 const LAVE = 'fill="#e8582a" stroke="#ffc94d" stroke-width="5" stroke-linejoin="round"', traces = c => c.fixe ? { d: TRACES.d, cote: TRACES.cote, front: TRACES.front } : { d: c.fiefs.map(f => f.d), cote: c.cote, front: c.front };
 // Une route qui passe par le bord de la carte est dessinée en deux morceaux.
@@ -82,11 +89,11 @@ export function creerCarteVue(el, { clic, noms = false } = {}) {
       fs.forEach((n, i) => { n.setAttribute('tabindex', '0'); n.setAttribute('role', 'button'); n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clic(i); } }; }); }
   }
   return (g, { sel = -1, cible = -1, actifs = null, trait: lien = null } = {}) => {
-    const c = g.carte.id + (nocturne(g) ? 'n' : ''); if (c !== cle) { cle = c; base(g); }
+    const c = g.carte.id + g.but; if (c !== cle) { cle = c; base(g); }
     g.fiefs.forEach((f, i) => {
       const { f: nf, p } = noeuds[i], col = f.o === MORTS ? VERDATRE : f.o < 0 ? NEUTRE : MAISONS[g.joueurs[f.o].mai].c, C = g.carte.fiefs[i];
       nf.style.fill = col; nf.setAttribute('class', 'fief' + (actifs && !actifs.includes(i) && i !== sel && i !== cible ? ' eteint' : ''));
-      if (clic) nf.setAttribute('aria-label', `${C.n}, ${f.o === MORTS ? 'tenu par les morts' : f.o < 0 ? 'libre' : g.joueurs[f.o].nom}, ${f.t} soldats`);
+      if (clic) nf.setAttribute('aria-label', `${C.n}, ${f.o === MORTS ? 'tenu par les morts' : f.o < 0 ? 'libre' : g.joueurs[f.o].nom}, ${f.t} soldats${g.lieux[i] ? ', ' + LIEUX[g.lieux[i]].n : ''}`);
       const h = `${f.o === MORTS ? CRANE : f.t >= 5 ? '<path d="M-19-22L15 17M19-22L-15 17" stroke="#10181c" stroke-width="7" stroke-linecap="round"/><path d="M-19-22L15 17M19-22L-15 17" stroke="#dfe7ea" stroke-width="3.500" stroke-linecap="round"/><path d="M9 18l9-7M-9 18l-9-7" stroke="#e9b84a" stroke-width="4" stroke-linecap="round"/>' : ''}<path d="${ECU}" transform="translate(2 4) scale(1.36)" fill="#0008"/><path d="${ECU}" transform="scale(1.36)" fill="url(#${uid}ecu)" stroke="url(#${uid}or)" stroke-width="2.200"/><path d="M-16.500-17.500H16.500V-10.500H-16.500Z" fill="${col}"/><text y="13">${f.t}</text>${f.t >= 10 && f.o !== MORTS ? `<path d="M-13-20L-15-33-7-27 0-37 7-27 15-33 13-20Z" fill="url(#${uid}or)" stroke="#2a1a0a" stroke-width="1.800" stroke-linejoin="round"/>` : ''}`;
       if (p.h !== h) { p.h = h; p.innerHTML = h; if (prec) { p.classList.remove('saute'); void p.getBoundingClientRect(); p.classList.add('saute'); } }
     });
@@ -96,6 +103,7 @@ export function creerCarteVue(el, { clic, noms = false } = {}) {
     el.querySelector('.liens').innerHTML = g.carte.routes.map(([a, b], r) => `<path class="lien ${g.fermees.includes(r) ? 'ferme' : ''}" d="${route(F[a], F[b])}"/>`).join('');
     el.querySelector('.dangers').innerHTML = g.fermees.map(r => { const [a, b] = g.carte.routes[r].map(i => F[i]); return `<g transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})"><circle r="17" fill="#12303a" stroke="#ff8a6a" stroke-width="3"/><path d="M3-11L-6 2H0L-3 11 7-3H1Z" fill="#ffd257"/></g>`; }).join('')
       + g.feu.map(i => `${trait(i, 'menace')}<path transform="translate(${F[i].x + 25} ${F[i].y - 20}) scale(1.15)" d="M0-15Q10-6 9 3 8 12 0 12-8 12-9 4-9-1-5-6-4-1-1-2 2-8 0-15Z" fill="#ff7a2f" stroke="#2a1a1c" stroke-width="2"/>`).join('')
+      + Object.entries(g.lieux).map(([i, t]) => { const z = g.carte.fixe ? .58 : t === 'trone' ? .95 : .78; return `${t === 'trone' ? `<path class="siege" d="${D.d[i]}"/>` : ''}<g transform="translate(${F[i].x + (g.carte.fixe ? 18 : 27)} ${F[i].y + (g.carte.fixe ? 14 : 20)}) scale(${z})">${PLACES[t]}</g>`; }).join('')
       + g.tombes.map(i => `<path class="cimetiere" d="${D.d[i]}"/><g transform="translate(${F[i].x + (g.carte.fixe ? 17 : 25)} ${F[i].y + (g.carte.fixe ? 17 : 25)}) scale(${g.carte.fixe ? .55 : .8})">${TOMBE}</g>`).join('') + `<g class="hordes">${g.vagues.map(v => fleche(F[v.de], F[v.vers])).join('')}</g>`;
     const l = sel >= 0 && cible >= 0 ? [sel, cible] : lien; el.querySelector('.fleche').innerHTML = l ? fleche(F[l[0]], F[l[1]]) : '';
     prec = g;

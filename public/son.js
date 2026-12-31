@@ -40,6 +40,9 @@ const epee = (t, v = .1) => { const b = 1700 + Math.random() * 900; for (const m
 const cor = (f, t, d, v = .1) => { for (const [m, k] of [[1, 1], [2, .45], [3, .22], [1.004, .7]]) note(f * m, t, d, { type: 'sawtooth', v: v * k * .5, att: .07 }); };
 const pas = (t, v = .16) => souffle(t, .07, { filtre: 'lowpass', f: 420, f2: 160, v });
 const SONS = {
+  ambition: () => { baisser(2.5); [[294, 0], [370, .16], [440, .32], [587, .5]].forEach(([f, t]) => { cor(f, t, t === .5 ? 1.3 : .26, .13); note(f * 2, t, .5, { type: 'sine', v: .07 }); }); tambour(0, .5); tambour(.5, .6); },
+  espion: () => { souffle(0, .5, { f: 1800, f2: 500, q: 4, v: .16, att: .12 }); [466, 440, 370].forEach((f, i) => note(f, .1 + i * .16, .5, { type: 'sine', v: .09, f2: f * .97 })); },
+  batir: () => { for (const t of [0, .2, .4]) { note(1250, t, .12, { type: 'square', v: .03, f2: 900 }); tambour(t, .35, 140); } cor(294, .55, .7, .1); },
   glas: () => { baisser(3); for (const t of [0, 1.1]) for (const [m, k] of [[1, 1], [2.02, .6], [2.76, .45], [4.1, .2]]) note(147 * m, t, 2.4 / m ** .5, { type: 'sine', v: .2 * k }); },
   horde: () => { for (let i = 0; i < 5; i++) { const f = 70 + Math.random() * 45; note(f, i * .22, .9, { type: 'sawtooth', v: .06, f2: f * .7, att: .2 }); } souffle(0, 1.6, { f: 300, f2: 180, q: 2, v: .16, att: .4 }); },
   defaite: () => { baisser(4); [[196, 0], [185, .5], [165, 1], [123, 1.6]].forEach(([f, t]) => cor(f, t, t === 1.6 ? 2.4 : .5, .13)); tambour(1.6, .7, 55); },

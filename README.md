@@ -1,6 +1,6 @@
 # Les Bannières de Corvaine
 
-Jeu de conquête médiéval pour 2 à 6 seigneurs, humains ou gérés par l'ordinateur. Quatre cartes au choix : l'île de Corvaine, le monde, l'Archipel des Tempêtes (routes maritimes fermées à chaque tour de table) et les Terres de Braise (un volcan menace des fiefs). Règles classiques de conquête aux dés : renforts, attaques à 3 dés contre 2, cartes à échanger, missions secrètes ou conquête totale. Deux modes nocturnes : la Nuit des Morts (chacun pour soi) et la Veillée commune (tous ensemble contre les hordes), réglables dans `NUIT` et `PRESAGES` (`public/jeu.js`).
+Jeu de conquête médiéval pour 2 à 6 seigneurs, humains ou gérés par l'ordinateur. Quatre cartes au choix : l'île de Corvaine, le monde, l'Archipel des Tempêtes (routes maritimes fermées à chaque tour de table) et les Terres de Braise (un volcan menace des fiefs). Règles classiques de conquête aux dés : renforts, attaques à 3 dés contre 2, cartes à échanger, missions secrètes ou conquête totale. Deux modes nocturnes : la Nuit des Morts (chacun pour soi) et la Veillée commune (tous ensemble contre les hordes), réglables dans `NUIT` et `PRESAGES` (`public/jeu.js`). Le Trône Vacant ajoute de l'or, des conseillers, des châteaux et des ambitions secrètes, réglables dans `TRONE`, `CONSEIL` et `AMBITIONS`.
 
 - **TV + téléphones** : la carte s'affiche sur le grand écran, chacun joue depuis son téléphone.
 - **Un seul écran** : chacun joue à son tour sur le même appareil. La partie est gardée dans le navigateur.

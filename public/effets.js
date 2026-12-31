@@ -1,6 +1,6 @@
 // Tout ce qui bouge par-dessus la carte : armées, étincelles, météo, navires, volcan, feux d'artifice.
 import { L, H } from './carte.js';
-import { MAISONS, MORTS, nocturne } from './jeu.js';
+import { MAISONS, MORTS, nocturne, royal } from './jeu.js';
 import { son } from './son.js';
 import { themeDe, VERDATRE } from './dessin.js';
 const TAU = Math.PI * 2, al = (a, b) => a + Math.random() * (b - a), CALME = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,6 +58,18 @@ export function creerEffets(el, { ambiance = false, telephone = false, couvre = 
     e.l.forEach((r, n) => dans(500 + n * 330, () => { const B = F(r.vers), t = r.de >= 0 ? marche(r.de, r.vers, VERDATRE, Math.min(9, r.n + 1)) : 0; if (!n) s('horde'); dans(t, () => { if (!telephone || r.def === g.moi) son('choc'); etincelles(B.x, B.y, 16, ['#fff3c4', '#a6d84a', '#ff8a3a']); fumee(B.x, B.y, 6, '#8fb04a'); if (r.pd) texte(B.x, B.y - 18, '−' + r.pd, '#ff8a6a'); if (r.gagne) { P.push({ k: 'anneau', x: B.x, y: B.y, r: 110, s: 15, c: '#a6d84a', age: 0, vie: .8 }); secouer(4); } }); }));
     e.pures.forEach(i => dans(900, () => { const f = F(i); s('cartes'); P.push({ k: 'rayon', x: f.x, y: f.y + 16, c: '#fff6d0', age: 0, vie: 1.8 }, { k: 'anneau', x: f.x, y: f.y, r: 150, s: 16, c: '#fff6d0', age: 0, vie: 1.1 }); confettis(f.x, f.y, 26, ['#fff6d0', '#ffe08a']); }));
   }
+  // La cour : ambition réalisée, points du trône ou coup d'un conseiller.
+  function cour(e, s) {
+    for (const o of e.l) {
+      const c = couleur(o.k), T = F(g.trone), B = o.f >= 0 ? F(o.f) : null;
+      if (o.c === 'ambition') { son('ambition'); confettis(500, 330, 70, [c, '#ffc94d', '#fff6dc'], 420); texte(500, 300, '+' + o.pts, '#ffd257', 74); }
+      if (o.c === 'trone') { s('cartes'); P.push({ k: 'rayon', x: T.x, y: T.y + 16, c: '#ffd257', age: 0, vie: 1.6 }, { k: 'anneau', x: T.x, y: T.y, r: 120, s: 14, c, age: 0, vie: 1 }); texte(T.x, T.y - 22, '+' + o.pts, '#ffd257', 40); }
+      if (o.c === 'intendante') s('cartes');
+      if (o.c === 'marechal') { s('attaque'); g.fiefs.forEach((f, i) => { if (f.o === o.k) P.push({ k: 'anneau', x: F(i).x, y: F(i).y, r: 46, s: 7, c: '#ffd257', age: 0, vie: .8 }); }); }
+      if (o.c === 'espionne') { s('espion'); fumee(B.x, B.y, 16, '#7a5aa8', 20); texte(B.x, B.y - 18, '−' + o.n, '#e0b0ff'); }
+      if (o.c === 'batisseur') { s('batir'); fumee(B.x, B.y + 14, 12); P.push({ k: 'rayon', x: B.x, y: B.y + 16, c: '#ffe08a', age: 0, vie: 1.3 }, { k: 'anneau', x: B.x, y: B.y, r: 80, s: 11, c, age: 0, vie: .8 }); etincelles(B.x, B.y + 10, 16); }
+    }
+  }
   function foudre(X, Y, fort) { const pts = [[X + al(-30, 30), Y - 150]]; for (let y = Y - 130; y < Y; y += al(14, 30)) pts.push([X + al(-22, 22), y]); pts.push([X, Y]); P.push({ k: 'eclair', pts, age: 0, vie: .5 }); if (fort) { eclat = Math.max(eclat, .25); etincelles(X, Y, 10, ['#fff', '#9fd0ff']); } }
   function victoire() { if (g.commun === 'defaite') { son('defaite'); return; } son('victoire'); fete = 14; }
   function artifice() { const X = al(120, 880), Y = al(90, 380), C = [['#ffc94d', '#fff6dc'], ['#ff6a5a', '#ffd0a0'], ['#7fc4ff', '#fff'], ['#8ee6a0', '#fff6dc'], [couleur(g.vainqueur), '#ffc94d']][Math.floor(al(0, 5))]; son('artifice'); dans(330, () => { plus(60, i => { const a = i / 60 * TAU, v = al(140, 260); return { k: 'etincelle', x: X, y: Y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 130, vie: al(.9, 1.6), s: al(3, 6), c: C[i % 2] }; }); P.push({ k: 'anneau', x: X, y: Y, r: 90, s: 5, c: C[0], age: 0, vie: .5 }); }); }
@@ -70,6 +82,7 @@ export function creerEffets(el, { ambiance = false, telephone = false, couvre = 
     if (b.dernier && b.dernier.id !== a.dernier?.id) { bataille(b.dernier); b.joueurs.forEach((p, k) => { if (p.mort && !a.joueurs[k].mort) dans(1500, () => son('elimine')); }); return CALME ? 0 : 620; }
     const mien = !telephone || b.tour === b.moi || a.tour === b.moi;
     if (b.nuitEvt && b.nuitEvt.id !== a.nuitEvt?.id && b.saison > 1) { nuit(b.nuitEvt); if (b.frappe !== a.frappe) dans(2600, () => eruption(a.feu)); if (!telephone || b.tour === b.moi) dans(2400, () => son('tour')); return CALME ? 0 : 1300; }
+    if (b.evt && b.evt.id !== a.evt?.id) cour(b.evt, n => mien && son(n));
     if (b.frappe !== a.frappe) eruption(a.feu); else {
       const h = b.fiefs.map((f, i) => f.o === a.fiefs[i].o ? f.t - a.fiefs[i].t : 0), haut = h.flatMap((v, i) => v > 0 ? [i] : []), bas = h.flatMap((v, i) => v < 0 ? [i] : []);
       if (bas.length === 1 && haut.length === 1) { if (mien) son('marche'); const t = marche(bas[0], haut[0], couleur(b.fiefs[haut[0]].o), Math.min(9, h[haut[0]] + 1)); dans(t, () => texte(F(haut[0]).x, F(haut[0]).y - 18, '+' + h[haut[0]], '#b8f08a')); }
@@ -101,6 +114,10 @@ export function creerEffets(el, { ambiance = false, telephone = false, couvre = 
     x.fillStyle = '#05080f'; for (const o of oiseaux) { o.x += o.v * 1.900 * d; if (o.x > L + 30) { o.x = -30; o.y = al(40, H - 40); } const b = Math.sin(t * 13 + o.f) * o.s, Y = o.y + Math.sin(t * 2 + o.f) * 9; x.globalAlpha = .85; x.beginPath(); x.moveTo(o.x, Y + 2); x.quadraticCurveTo(o.x - o.s, Y - 2 - b, o.x - o.s * 2.200, Y - b * .4); x.quadraticCurveTo(o.x - o.s * 1.200, Y + 1, o.x, Y + 6); x.quadraticCurveTo(o.x + o.s * 1.200, Y + 1, o.x + o.s * 2.200, Y - b * .4); x.quadraticCurveTo(o.x + o.s, Y - 2 - b, o.x, Y + 2); x.fill(); }
   }
   function vivre(d, t) {
+    if (royal(g) && g.trone >= 0) { // le trône luit, à la couleur de celui qui le tient
+      const { x: X, y: Y } = F(g.trone), r = 92 + Math.sin(t * 1.6) * 10, l = x.createRadialGradient(X, Y, 6, X, Y, r), c = g.fiefs[g.trone].o < 0 ? '#ffd257' : couleur(g.fiefs[g.trone].o); l.addColorStop(0, '#ffe9a070'); l.addColorStop(.45, c + '45'); l.addColorStop(1, c + '00'); x.globalAlpha = 1; x.fillStyle = l; x.fillRect(X - 110, Y - 110, 220, 220);
+      if (Math.random() < d * 7) plus(1, () => ({ x: X + al(-40, 40), y: Y + al(-10, 30), vx: al(-6, 6), vy: al(-34, -14), vie: al(1, 2.2), s: al(1.2, 2.8), c: '#ffe08a' }));
+    }
     x.lineWidth = 2; x.lineCap = 'round'; x.strokeStyle = vague; for (const o of houle) { const a = Math.sin(t * .8 + o[2]); x.globalAlpha = .25 + .55 * Math.max(0, a); const X = o[0] + a * 9; x.beginPath(); x.moveTo(X, o[1]); x.quadraticCurveTo(X + 6, o[1] - 6, X + 13, o[1]); x.quadraticCurveTo(X + 20, o[1] + 5, X + 26, o[1]); x.stroke(); }
     if (g.carte.cratere) { const r = 78 + Math.sin(t * 1.8) * 9, l = x.createRadialGradient(500, 350, 8, 500, 350, r); l.addColorStop(0, '#ffd25790'); l.addColorStop(.5, '#ff7a2f55'); l.addColorStop(1, 'transparent'); x.globalAlpha = 1; x.fillStyle = l; x.fillRect(400, 250, 200, 200); }
     for (const n of navires) {
