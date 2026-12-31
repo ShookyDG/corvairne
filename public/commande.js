@@ -2,7 +2,7 @@
 import * as G from './jeu.js';
 import { esc } from './commun.js';
 import { blason } from './dessin.js';
-import { htmlBataille } from './table.js';
+import { htmlBataille, titreCommun } from './table.js';
 import { son } from './son.js';
 const SUITE = { recruter: 'Passer aux conquêtes', conquerir: 'Terminer les conquêtes', manoeuvrer: 'Finir sans déplacer' };
 const DESSINS = { lance: 'M6 34L30 10M24 6L34 6 34 16 28 14Z', cheval: 'M9 34Q8 18 18 10L17 5 23 9Q32 13 33 24L28 26 22 21Q24 28 26 34Z', tour: 'M9 35V17H6V7H12V11H17V7H23V11H28V7H34V17H31V35H24V26H16V35Z', joker: 'M20 4L25 15 36 16 28 24 30 35 20 29 10 35 12 24 4 16 15 15Z' };
@@ -30,7 +30,7 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
   const nom = i => esc(g.carte.fiefs[i].n), fiche = i => `<b>${nom(i)}</b> <span class="doux">${pl(g.fiefs[i].t, 'soldat')}${g.feu.includes(i) ? ', menacé par le volcan' : ''}</span>`;
   const pas = () => `<div class="pas"><button data-n="-1" aria-label="Un de moins">−</button><output>${n}</output><button data-n="1" aria-label="Un de plus">+</button><button data-n="999">Tout</button></div>`;
   function action() {
-    if (g.phase === 'fin') return `<h2>${g.vainqueur === k() ? 'Tu règnes' : esc(g.joueurs[g.vainqueur].nom) + ' règne'} sur ${G.CARTES[g.monde].lieu} !</h2><p>${esc(g.journal.at(-1).t)}</p><button class="fort" data-env="rejouer">Nouvelle partie</button>`;
+    if (g.phase === 'fin') return `<h2>${g.commun ? titreCommun(g) : (g.vainqueur === k() ? 'Tu règnes' : esc(g.joueurs[g.vainqueur].nom) + ' règne') + ` sur ${G.CARTES[g.monde].lieu} !`}</h2><p>${esc(g.journal.at(-1).t)}</p><button class="fort" data-env="rejouer">Nouvelle partie</button>`;
     if (moi().mort) return '<h2>Tu es éliminé</h2><p class="doux">Tu peux suivre la fin de la partie sur le grand écran.</p>';
     if (g.tour !== k()) { const q = g.joueurs[g.tour]; return `<h2>Au tour de ${esc(q.nom)}</h2>${!q.on && !G.automatique(q) ? '<p>Ce seigneur est absent.</p><button data-env="remplacer">Laisser un régent jouer pour lui</button>' : '<p class="doux">Prépare ton prochain coup.</p>'}`; }
     if (g.occ) return `<h2>${nom(g.occ.vers)} est à toi !</h2><p>${pl(g.fiefs[g.occ.vers].t, 'soldat')} déjà sur place. Combien d'autres quittent ${nom(g.occ.de)} ?</p>${pas()}<button class="fort" data-occuper>${n ? 'En envoyer ' + n : 'Ne rien ajouter'}</button>`;
@@ -42,7 +42,7 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     if (g.etape === 'conquerir') {
       const r = g.dernier; if (r && r.id > vu && r.k === k()) h += `<div>${htmlBataille(g, r, r.id === montre)}</div>`, montre = r.id;
       if (sel < 0) h += '<p>Touche le fief d\'où partent tes soldats.</p>'; else if (cible < 0) h += `<p>${fiche(sel)}</p><p>Touche maintenant le fief à attaquer.</p>`;
-      else { const a = g.fiefs[sel].t - 1, c = Math.round(G.chance(a, g.fiefs[cible].t) * 100); h += `<p>${fiche(sel)} contre ${fiche(cible)}</p><p class="chance"><span class="barre"><i style="width:${c}%"></i></span><b>${c} %</b> de le prendre</p><div class="trois">${[1, 2, 3].map(d => `<button class="attaque" data-des="${d}" ${a < d ? 'disabled' : ''}>${pl(d, 'dé')}</button>`).join('')}</div><button class="attaque" data-assaut>Assaut jusqu'au bout</button>`; }
+      else { const a = g.fiefs[sel].t - 1, c = Math.round(G.chanceContre(g, a, cible) * 100); h += `<p>${fiche(sel)} contre ${fiche(cible)}</p><p class="chance"><span class="barre"><i style="width:${c}%"></i></span><b>${c} %</b> de le prendre</p><div class="trois">${[1, 2, 3].map(d => `<button class="attaque" data-des="${d}" ${a < d ? 'disabled' : ''}>${pl(d, 'dé')}</button>`).join('')}</div><button class="attaque" data-assaut>Assaut jusqu'au bout</button>`; }
     } else if (sel < 0) h += '<p>Un seul déplacement entre fiefs reliés, puis ton tour se termine. Touche le fief de départ.</p>'; else if (cible < 0) h += `<p>${fiche(sel)}</p><p>Touche maintenant le fief d'arrivée.</p>`;
     else h += `<p>${nom(sel)} vers ${nom(cible)}</p>${pas()}<button class="fort" data-manoeuvrer>Déplacer et finir mon tour</button>`;
     return h + `<button data-env="suite">${SUITE[g.etape]}</button>`;
@@ -56,9 +56,13 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     if (peut && p.cartes.length > 2) h += `<button class="${G.lotValide(lot) ? 'fort' : ''}" data-echanger ${G.lotValide(lot) ? '' : 'disabled'}>Échanger contre ${G.valeurLot(g)} soldats</button><p class="doux">Choisis trois symboles identiques, ou trois différents.</p>`;
     return h + (local ? '<button data-secrets>Cacher</button>' : '');
   }
+  function nuit() { // ce que la horde prépare
+    if (!G.nocturne(g) || g.phase !== 'jeu' || moi().mort) return ''; const m = G.menaces(g, k()), q = g.presage && G.PRESAGES[g.presage];
+    return `<section class="panneau nuit"><h3>${m.length ? 'La horde marche sur toi' : 'Aucune horde ne te vise'}</h3>${m.length ? `<ul>${m.map(v => `<li><b>${nom(v.vers)}</b> tenu par ${pl(g.fiefs[v.vers].t, 'soldat')}<span>${pl(v.n, 'mort')}</span></li>`).join('')}</ul>` : ''}${q ? `<p class="doux">Présage du tour : <b>${q.n}</b>. ${q.d}</p>` : ''}${g.but === 'veillee' ? '<p class="doux">Vous gagnez ou perdez ensemble : tu ne peux pas attaquer les autres seigneurs.</p>' : ''}</section>`;
+  }
   function dessiner() {
     const p = moi(); n = Math.max(min(), Math.min(n, max()));
-    panneau.innerHTML = `<header class="moi" style="--c:${G.MAISONS[p.mai].c}">${blason(p.mai)}<b>${esc(p.nom)}</b><span><strong>${g.fiefs.filter(f => f.o === k()).length}</strong> fiefs</span></header><section class="panneau action">${action()}</section>${coffret() ? `<section class="panneau coffret">${coffret()}</section>` : ''}`;
+    panneau.innerHTML = `<header class="moi" style="--c:${G.MAISONS[p.mai].c}">${blason(p.mai)}<b>${esc(p.nom)}</b><span><strong>${g.fiefs.filter(f => f.o === k()).length}</strong> fief${g.fiefs.filter(f => f.o === k()).length > 1 ? 's' : ''}</span></header><section class="panneau action">${action()}</section>${nuit()}${coffret() ? `<section class="panneau coffret">${coffret()}</section>` : ''}`;
     peindre(g, g.occ && aMoi() ? { sel: g.occ.de, cible: g.occ.vers } : { sel, cible, actifs: actifs() });
   }
   panneau.addEventListener('click', e => {
@@ -80,4 +84,4 @@ export function creerCommande({ panneau, envoyer, peindre, local = false }) {
     dessiner();
   } };
 }
-export const REGLES = `<details class="panneau"><summary>Comment jouer</summary><p>Accomplis ta <b>mission secrète</b>, ou conquiers toute l'île, selon le mode choisi.</p><ol><li><b>Renforts.</b> Tu reçois un soldat pour 3 fiefs (3 au minimum), plus le bonus de chaque royaume tenu en entier. Trois cartes assorties en donnent davantage, de plus en plus au fil des échanges.</li><li><b>Conquêtes.</b> Attaque les fiefs voisins, autant de fois que tu veux. L'attaquant lance jusqu'à 3 dés, le défenseur jusqu'à 2. On compare les plus forts deux à deux : le plus faible perd un soldat, et l'égalité profite au défenseur.</li><li><b>Manœuvre.</b> Un seul déplacement entre deux fiefs reliés.</li></ol><p>Un soldat doit toujours rester sur chaque fief. Prendre au moins un fief dans ton tour rapporte une carte. Éliminer un seigneur te donne les siennes. À 5 cartes, l'échange est obligatoire.</p><p><b>Archipel des Tempêtes :</b> une route marquée d'un éclair est fermée jusqu'au prochain tour de table. <b>Terres de Braise :</b> un fief marqué d'une flamme perdra la moitié de ses soldats au début du prochain tour de table.</p></details>`;
+export const REGLES = `<details class="panneau"><summary>Comment jouer</summary><p>Accomplis ta <b>mission secrète</b>, ou conquiers toute l'île, selon le mode choisi.</p><ol><li><b>Renforts.</b> Tu reçois un soldat pour 3 fiefs (3 au minimum), plus le bonus de chaque royaume tenu en entier. Trois cartes assorties en donnent davantage, de plus en plus au fil des échanges.</li><li><b>Conquêtes.</b> Attaque les fiefs voisins, autant de fois que tu veux. L'attaquant lance jusqu'à 3 dés, le défenseur jusqu'à 2. On compare les plus forts deux à deux : le plus faible perd un soldat, et l'égalité profite au défenseur.</li><li><b>Manœuvre.</b> Un seul déplacement entre deux fiefs reliés.</li></ol><p>Un soldat doit toujours rester sur chaque fief. Prendre au moins un fief dans ton tour rapporte une carte. Éliminer un seigneur te donne les siennes. À 5 cartes, l'échange est obligatoire.</p><p><b>La Nuit des Morts :</b> à chaque tour de table, des morts sortent des cimetières et les hordes attaquent. Les flèches vertes montrent leur prochaine marche. Un soldat tombé face aux morts se relève une fois sur deux chez eux. Garde un cimetière deux tours de table de suite pour le purifier et gagner 3 soldats. À l'aube, celui qui tient le plus de fiefs gagne.</p><p><b>La Veillée commune :</b> même nuit, mais tous ensemble. Tenez jusqu'à l'aube. Si les morts occupent la moitié de la carte, tout le monde perd.</p><p><b>Archipel des Tempêtes :</b> une route marquée d'un éclair est fermée jusqu'au prochain tour de table. <b>Terres de Braise :</b> un fief marqué d'une flamme perdra la moitié de ses soldats au début du prochain tour de table.</p></details>`;

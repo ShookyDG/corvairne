@@ -1,7 +1,7 @@
 // Les règles des Bannières de Corvaine. Ce fichier tourne sur le serveur ET dans le navigateur (mode un seul écran).
 import { creerCarte, melanger, CARTES } from './carte.js';
 export { CARTES };
-export const VERSION = 3;
+export const VERSION = 4;
 export const REGLAGES = {
   joueursMax: 6,
   soldats: { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 }, // armée de départ de chaque seigneur
@@ -9,7 +9,23 @@ export const REGLAGES = {
   tempetes: 4, eruptions: 3,                      // particularités des cartes Archipel et Braise
   cartesMax: 5,                                   // à partir de 5 cartes, l'échange est obligatoire
 };
-export const MODES = { missions: { n: 'Missions secrètes', d: 'Le premier qui accomplit la sienne' }, total: { n: 'Conquête totale', d: 'Le dernier seigneur debout' } };
+// La Nuit des Morts : réglages du mode, en version « chacun pour soi » (nuit) ou « tous ensemble » (veillee).
+export const NUIT = {
+  cimetieres: 4, infestes: 4, aube: [9, 12], releve: .5, submerge: .5,
+  force: { nuit: [1, .3], veillee: [1, .65] }, // morts levés par cimetière : au départ, puis ajout à chaque tour
+};
+const levee = g => { const [a, b] = NUIT.force[g.but]; return Math.round(a + b * g.saison); };
+export const MORTS = -2; // propriétaire des fiefs tenus par les morts
+export const nocturne = g => g.but === 'nuit' || g.but === 'veillee';
+export const PRESAGES = {
+  brume: { n: 'Brume épaisse', d: 'Les hordes s\'égarent et n\'avancent pas ce tour.' },
+  glas: { n: 'Le glas', d: 'Chaque cimetière libère deux morts de plus.' },
+  refuge: { n: 'Les réfugiés', d: 'Chaque seigneur reçoit 2 renforts de plus.' },
+  sang: { n: 'Lune de sang', d: 'Ce tour, tous les soldats tombés face aux morts se relèvent.' },
+  feux: { n: 'Grands feux', d: 'Les morts ne lancent qu\'un seul dé quand ils attaquent.' },
+  fosse: { n: 'Fosse oubliée', d: 'Des morts surgissent dans deux fiefs au hasard.' },
+};
+export const MODES = { missions: { n: 'Missions secrètes', d: 'Le premier qui accomplit la sienne' }, total: { n: 'Conquête totale', d: 'Le dernier seigneur debout' }, nuit: { n: 'La Nuit des Morts', d: 'Survivre aux hordes, chacun pour soi' }, veillee: { n: 'La Veillée commune', d: 'Tous ensemble contre les morts' } };
 export const MAISONS = [
   { n: 'Maison Garance', c: '#d2453a', e: 'tour' }, { n: 'Maison Outremer', c: '#3f82d6', e: 'poisson' },
   { n: 'Maison Sauge', c: '#3f9c5f', e: 'feuille' }, { n: 'Maison Safran', c: '#e3a92b', e: 'soleil' },
@@ -59,10 +75,14 @@ export function nouveauJoueur(g, { jeton = '', nom, bot = false, mai }) {
 export function lancer(g, graine = Math.floor(Math.random() * 2 ** 31)) {
   const nj = g.joueurs.length; if (nj < 2) return 'Il faut au moins deux seigneurs : ajoute un adversaire';
   if (!CARTES[g.monde]) return 'Choisis d\'abord une carte';
-  const carte = creerCarte(g.monde, graine), camps = nj === 2 ? [0, 1, -1] : g.joueurs.map((_, k) => k); // à deux, une armée neutre occupe un tiers de l'île
-  Object.assign(g, { phase: 'jeu', carte, saison: 1, etape: 'recruter', occ: null, dernier: null, journal: [], vainqueur: -1, lots: 0, renf: 0, conquis: false, force: false, defausse: [], fermees: [], feu: [] });
+  const nuit = nocturne(g), carte = creerCarte(g.monde, graine), camps = nuit ? g.joueurs.map((_, k) => k) : nj === 2 ? [0, 1, -1] : g.joueurs.map((_, k) => k); // à deux, une armée neutre occupe un tiers de l'île
+  Object.assign(g, { phase: 'jeu', carte, saison: 1, etape: 'recruter', occ: null, dernier: null, journal: [], vainqueur: -1, lots: 0, renf: 0, conquis: false, force: false, defausse: [], fermees: [], feu: [], tombes: [], vagues: [], tenue: {}, presage: null, nuitEvt: null, commun: null, aube: nuit ? NUIT.aube[0] + Math.floor(Math.random() * (NUIT.aube[1] - NUIT.aube[0] + 1)) : 0 });
   g.fiefs = carte.fiefs.map(() => ({ o: -1, t: 1 }));
-  melanger(g.fiefs.map((_, i) => i)).forEach((i, n) => g.fiefs[i].o = camps[n % camps.length]);
+  if (nuit) { // un cimetière dans quatre royaumes différents, et quelques fiefs déjà perdus
+    for (const r of melanger(carte.royaumes.map((_, r) => r)).slice(0, NUIT.cimetieres)) { const i = melanger(duRoyaume(g, r))[0]; g.tombes.push(i); g.fiefs[i] = { o: MORTS, t: 4 }; }
+    for (const i of melanger(g.fiefs.map((_, i) => i).filter(i => g.fiefs[i].o !== MORTS)).slice(0, NUIT.infestes)) g.fiefs[i] = { o: MORTS, t: 2 };
+  }
+  melanger(g.fiefs.map((_, i) => i).filter(i => g.fiefs[i].o !== MORTS)).forEach((i, n) => g.fiefs[i].o = camps[n % camps.length]);
   for (const c of camps) { const l = mes(g, c); for (let n = REGLAGES.soldats[nj] - l.length; n > 0; n--) g.fiefs[l[Math.floor(Math.random() * l.length)]].t++; }
   g.paquet = melanger([...g.fiefs.map((_, f) => ({ f, s: ['lance', 'cheval', 'tour'][f % 3] })), { f: -1, s: 'joker' }, { f: -1, s: 'joker' }]);
   g.joueurs.forEach((p, k) => Object.assign(p, { cartes: [], mort: false, par: -1, auto: false, mission: g.but === 'missions' ? melanger(creerMissions(g, k).filter(m => { const [a, b] = progresMission(g, k, m); return a < b; }))[0] : null }));
@@ -71,6 +91,7 @@ export function lancer(g, graine = Math.floor(Math.random() * 2 ** 31)) {
 function dire(g, t, k = -1) { g.journal.push({ id: ++g.n, t, k }); if (g.journal.length > 30) g.journal.shift(); }
 // À chaque tour de table : les tempêtes changent de place, ou le volcan frappe puis menace ailleurs.
 function particularite(g) {
+  if (nocturne(g)) tourDeNuit(g); if (g.phase !== 'jeu') return;
   if (g.monde === 'archipel') { g.fermees = melanger(g.carte.routes.map((_, i) => i)).slice(0, REGLAGES.tempetes); dire(g, `Les tempêtes ferment ${REGLAGES.tempetes} routes maritimes`); }
   if (g.monde === 'braise') {
     const morts = g.feu.reduce((s, i) => { const p = Math.floor(g.fiefs[i].t / 2); g.fiefs[i].t -= p; return s + p; }, 0);
@@ -78,16 +99,57 @@ function particularite(g) {
     g.feu = melanger(g.fiefs.map((_, i) => i)).slice(0, REGLAGES.eruptions); dire(g, `Le volcan menace ${g.feu.map(i => g.carte.fiefs[i].n).join(', ')}`);
   }
 }
-function debutTour(g) { const k = g.tour; Object.assign(g, { etape: 'recruter', renf: renforts(g, k), conquis: false, force: false, occ: null }); dire(g, `${g.joueurs[k].nom} reçoit ${g.renf} soldats`, k); }
+// ---------- La Nuit des Morts ----------
+function eliminer(g, k) { const q = g.joueurs[k]; if (q.mort || mes(g, k).length) return; q.mort = true; q.par = -1; g.defausse.push(...q.cartes); q.cartes = []; dire(g, `${q.nom} est emporté par les morts`, k); }
+// La horde de n morts attaque un fief : deux dés contre deux, une égalité profite aux vivants.
+function assautMort(g, vers, n, de = -1) {
+  const D = g.fiefs[vers], def = D.o, r = { de, vers, def, n, pa: 0, pd: 0 }, face = g.presage === 'feux' ? 1 : 2;
+  while (n > 0 && D.t > 0) { const [pa, pd] = comparer(jeter(Math.min(face, n)), jeter(Math.min(2, D.t))); n -= pa; D.t -= pd; r.pa += pa; r.pd += pd; }
+  r.gagne = D.t === 0; if (r.gagne) { const leves = releves(g, r.pd); D.o = MORTS; D.t = n + leves; r.leves = leves; if (def >= 0) { dire(g, `${g.carte.fiefs[vers].n} tombe aux mains des morts`, def); eliminer(g, def); } } r.reste = D.t; return r;
+}
+const releves = (g, n) => g.presage === 'sang' ? n : Array.from({ length: n }, () => Math.random() < NUIT.releve ? 1 : 0).reduce((a, b) => a + b, 0);
+function tourDeNuit(g) {
+  const F = g.fiefs, evt = { id: 0, l: [], leves: [], pures: [] }, vifs = () => g.joueurs.filter(p => !p.mort).length;
+  if (g.saison > 1) {
+    if (g.saison > g.aube) return aube(g);
+    g.presage = melanger(Object.keys(PRESAGES))[0]; dire(g, `Présage : ${PRESAGES[g.presage].n}`);
+    if (g.presage !== 'brume') for (const { de, vers } of g.vagues) { const A = F[de]; if (A.o !== MORTS || A.t < 2) continue; const n = A.t - 1; if (F[vers].o === MORTS) { A.t = 1; F[vers].t += n; continue; } A.t = 1; const r = assautMort(g, vers, n, de); evt.l.push(r); }
+    for (const i of [...g.tombes]) { // un cimetière gardé deux tours de table de suite par les vivants est purifié
+      const o = F[i].o; if (o < 0) { delete g.tenue[i]; continue; } const t = g.tenue[i], n = t && (t.k === o || g.but === 'veillee') ? t.n + 1 : 1; g.tenue[i] = { k: o, n };
+      if (n >= 2) { g.tombes = g.tombes.filter(x => x !== i); F[i].t += 3; evt.pures.push(i); dire(g, `${g.joueurs[o].nom} purifie le cimetière de ${g.carte.fiefs[i].n}`, o); }
+    }
+    const leve = (i, n) => { evt.leves.push(i); if (F[i].o === MORTS) F[i].t += n; else evt.l.push(assautMort(g, i, n)); }, force = levee(g) + (g.presage === 'glas' ? 2 : 0);
+    for (const i of g.tombes) leve(i, force); for (const i of melanger(F.map((_, i) => i).filter(i => !g.tombes.includes(i))).slice(0, (g.saison > 3 ? 1 : 0) + (g.but === 'veillee' ? Math.floor(g.joueurs.length / 3) : 0) + (g.presage === 'fosse' ? 2 : 0))) leve(i, force + 1);
+  }
+  const perdus = evt.l.filter(r => r.gagne).length; if (g.saison > 1) dire(g, perdus ? `La horde prend ${perdus} fief${perdus > 1 ? 's' : ''}` : 'Les vivants tiennent bon');
+  // Les hordes annoncent leur prochaine marche, vers le voisin le plus faible.
+  g.vagues = F.map((f, i) => i).filter(i => F[i].o === MORTS && F[i].t >= 3).sort((a, b) => F[b].t - F[a].t).flatMap(de => { const c = voisins(g, de), v = c.filter(j => F[j].o !== MORTS).sort((a, b) => F[a].t - F[b].t || Math.random() - .5)[0]; return v === undefined ? [] : [{ de, vers: v }]; }).slice(0, 4 + Math.floor(g.saison / 3) + (g.but === 'veillee' ? g.joueurs.length : 0));
+  // En veillée, la nuit rouvre un cimetière quand il en manque.
+  if (g.but === 'veillee' && g.saison > 1 && g.tombes.length < NUIT.cimetieres) { const i = melanger(F.map((_, i) => i).filter(i => F[i].o === MORTS && !g.tombes.includes(i)))[0]; if (i !== undefined) { g.tombes.push(i); delete g.tenue[i]; dire(g, `Un cimetière s'ouvre à ${g.carte.fiefs[i].n}`); } }
+  evt.id = ++g.n; g.nuitEvt = evt; if (!vifs()) finDeNuit(g, false, 'Les morts ont emporté tous les seigneurs');
+}
+function finDeNuit(g, gagne, t) { g.commun = gagne ? 'victoire' : 'defaite'; finir(g, Math.max(0, g.joueurs.findIndex(p => !p.mort)), t); }
+function aube(g) {
+  const vie = g.fiefs.filter(f => f.o >= 0).length; if (g.but === 'veillee') return finDeNuit(g, true, `L'aube se lève : les vivants tiennent encore ${vie} fiefs`);
+  const note = k => mes(g, k).length * 1000 + mes(g, k).reduce((s, i) => s + g.fiefs[i].t, 0), k = g.joueurs.map((_, i) => i).filter(i => !g.joueurs[i].mort).sort((a, b) => note(b) - note(a))[0]; finir(g, k, `L'aube se lève : ${g.joueurs[k].nom} tient ${mes(g, k).length} fiefs`);
+}
+function verifierNuit(g) {
+  if (g.but === 'veillee' && !g.tombes.length && !g.fiefs.some(f => f.o === MORTS)) return finDeNuit(g, true, 'Plus un seul mort debout : la nuit est vaincue'); const morts = g.fiefs.filter(f => f.o === MORTS).length;
+  if (g.but === 'veillee' && morts >= g.fiefs.length * NUIT.submerge) return finDeNuit(g, false, `Les morts tiennent ${morts} fiefs : la veillée est submergée`);
+  const v = g.joueurs.flatMap((p, k) => p.mort ? [] : [k]); if (g.but === 'nuit' && v.length === 1) finir(g, v[0], `${g.joueurs[v[0]].nom} est le dernier vivant`);
+}
+export const menaces = (g, k) => g.vagues.filter(v => g.fiefs[v.vers].o === k).map(v => ({ ...v, n: g.fiefs[v.de].t - 1 }));
+
+function debutTour(g) { const k = g.tour; Object.assign(g, { etape: 'recruter', renf: renforts(g, k) + (g.presage === 'refuge' ? 2 : 0), conquis: false, force: false, occ: null }); dire(g, `${g.joueurs[k].nom} reçoit ${g.renf} soldats`, k); }
 function finTour(g) {
   const p = g.joueurs[g.tour];
   if (g.conquis) { if (!g.paquet.length) { g.paquet = melanger(g.defausse); g.defausse = []; } if (g.paquet.length) p.cartes.push(g.paquet.pop()); }
-  do { g.tour = (g.tour + 1) % g.joueurs.length; if (g.tour === g.premier) { g.saison++; particularite(g); } } while (g.joueurs[g.tour].mort);
+  do { g.tour = (g.tour + 1) % g.joueurs.length; if (g.tour === g.premier) { g.saison++; particularite(g); if (g.phase === 'jeu' && nocturne(g)) verifierNuit(g); if (g.phase !== 'jeu') return; } } while (g.joueurs[g.tour].mort);
   debutTour(g);
 }
 function finir(g, k, t) { g.phase = 'fin'; g.vainqueur = k; g.occ = null; dire(g, t, k); }
 function verifier(g) {
-  if (g.phase !== 'jeu' || g.occ) return; const k = g.tour, p = g.joueurs[k];
+  if (g.phase !== 'jeu' || g.occ) return; if (nocturne(g)) return verifierNuit(g); const k = g.tour, p = g.joueurs[k];
   if (g.joueurs.filter(q => !q.mort).length === 1 && !(g.joueurs.length > 2 && g.fiefs.some(f => f.o < 0))) return finir(g, k, `${p.nom} règne sur ${CARTES[g.monde].lieu}`);
   if (p.mission) { const [a, b] = progresMission(g, k, p.mission); if (a >= b) finir(g, k, `${p.nom} accomplit sa mission : ${texteMission(g, k, p.mission).toLowerCase()}`); }
 }
@@ -107,11 +169,18 @@ export function chance(a, d) { // probabilité de prendre un fief défendu par d
   if (d <= 0) return 1; if (a <= 0) return 0; if (Math.max(a, d) > 60) { const e = 60 / Math.max(a, d); a = Math.max(1, Math.round(a * e)); d = Math.max(1, Math.round(d * e)); }
   const c = a * 100 + d; if (!TABLE.has(c)) TABLE.set(c, ISSUES[Math.min(3, a) + '' + Math.min(2, d)].reduce((s, [pa, pd, p]) => s + p * chance(a - pa, d - pd), 0)); return TABLE.get(c);
 }
+// Même calcul face aux morts : chaque soldat perdu a une chance de se relever dans le camp d'en face.
+const TABLE_MORTS = new Map();
+export function chanceContre(g, a, vers) { const D = g.fiefs[vers]; return D.o === MORTS ? chanceMorts(a, D.t, g.presage === 'sang' ? 1 : NUIT.releve) : chance(a, D.t); }
+function chanceMorts(a, d, q) {
+  if (d <= 0) return 1; if (a <= 0) return 0; if (a > 40 || d > 60) { const e = Math.min(40 / a, 60 / d); a = Math.max(1, Math.round(a * e)); d = Math.max(1, Math.round(d * e)); } const c = q + '_' + a + '_' + d; if (TABLE_MORTS.has(c)) return TABLE_MORTS.get(c);
+  const v = ISSUES[Math.min(3, a) + '' + Math.min(2, d)].reduce((s, [pa, pd, p]) => { if (d - pd <= 0 && !pa) return s + p; let t = 0; for (let r = 0; r <= pa; r++) { const b = [1, pa, pa === 2 ? 1 : 0][r] * q ** r * (1 - q) ** (pa - r); if (b) t += b * chanceMorts(a - pa, d - pd + r, q); } return s + p * t; }, 0); TABLE_MORTS.set(c, v); return v;
+}
 function attaquer(g, de, vers, des, assaut) {
-  const A = g.fiefs[de], D = g.fiefs[vers], k = A.o, def = D.o, p = g.joueurs[k], r = { de, vers, k, def, pa: 0, pd: 0, assaut };
+  const A = g.fiefs[de], D = g.fiefs[vers], k = A.o, def = D.o, p = g.joueurs[k], r = { de, vers, k, def, pa: 0, pd: 0, assaut, leves: 0 };
   do {
     r.da = jeter(Math.min(des, A.t - 1)); r.dd = jeter(Math.min(2, D.t)); const [pa, pd] = comparer(r.da, r.dd);
-    A.t -= pa; D.t -= pd; r.pa += pa; r.pd += pd;
+    A.t -= pa; D.t -= pd; r.pa += pa; r.pd += pd; if (def === MORTS && pa && D.t > 0) { const l = releves(g, pa); D.t += l; r.leves += l; }
   } while (assaut && D.t > 0 && A.t > 1);
   r.gagne = D.t === 0; r.ta = A.t; r.td = D.t; r.id = ++g.n; g.dernier = r; const nom = g.carte.fiefs[vers].n;
   if (!r.gagne) { if (assaut) dire(g, `${nom} résiste à ${p.nom}`, def); return; }
@@ -123,7 +192,7 @@ function apresOccupation(g) { g.occ = null; if (g.joueurs[g.tour].cartes.length 
 export const automatique = p => p.bot || p.auto;
 
 // ---------- Ce qui est permis (sert aussi à éclairer la carte) ----------
-export const cibles = (g, k, de) => voisins(g, de).filter(i => g.fiefs[i].o !== k);
+export const cibles = (g, k, de) => voisins(g, de).filter(i => g.fiefs[i].o !== k && (g.but !== 'veillee' || g.fiefs[i].o < 0)); // en veillée, on n'attaque pas ses alliés
 export function relies(g, k, de) { const s = [de]; for (const i of s) for (const j of voisins(g, i)) if (g.fiefs[j].o === k && !s.includes(j)) s.push(j); return s.slice(1); }
 export const echangePermis = g => g.etape === 'recruter' && (!g.force || g.joueurs[g.tour].cartes.length >= REGLAGES.cartesMax);
 
@@ -167,14 +236,14 @@ function executer(g, k, m) {
 }
 
 // ---------- Seigneurs gérés par l'ordinateur ----------
-const ennemis = (g, k, i) => voisins(g, i).reduce((s, j) => s + (g.fiefs[j].o !== k ? g.fiefs[j].t : 0), 0), bord = (g, k, i) => voisins(g, i).some(j => g.fiefs[j].o !== k);
+const adverse = (g, k, j) => g.fiefs[j].o !== k && (g.but !== 'veillee' || g.fiefs[j].o < 0), ennemis = (g, k, i) => voisins(g, i).reduce((s, j) => s + (adverse(g, k, j) ? g.fiefs[j].t : 0), 0), bord = (g, k, i) => voisins(g, i).some(j => adverse(g, k, j));
 function interet(g, k, i) {
   const r = g.carte.fiefs[i].r, f = g.fiefs[i], l = duRoyaume(g, r), m = g.joueurs[k].mission; let v = 1 + 3 * (l.filter(j => g.fiefs[j].o === k).length / l.length) ** 2;
   if (f.o >= 0) { v += .3; if (royaumeTenu(g, f.o, r)) v += 2; const n = mes(g, f.o).length; if (n <= 3) v += 1.2 + g.joueurs[f.o].cartes.length * .4; }
-  if (m?.t === 'royaumes' && (m.a === r || m.b === r)) v += 2; if (m?.t === 'maison' && m.j === f.o) v += 1.5; return v;
+  if (f.o === MORTS) v += (g.tombes.includes(i) ? 2.2 : .4) + (g.vagues.some(w => w.de === i && g.fiefs[w.vers].o === k) ? 1 : 0); if (m?.t === 'royaumes' && (m.a === r || m.b === r)) v += 2; if (m?.t === 'maison' && m.j === f.o) v += 1.5; return v;
 }
 function meilleure(g, k, plus, seuil) {
-  let b = null; for (const de of mes(g, k)) { const n = g.fiefs[de].t - 1 + plus; if (n < 1) continue; for (const vers of cibles(g, k, de)) { const c = chance(n, g.fiefs[vers].t); if (c < seuil) continue; const s = c * interet(g, k, vers) * (g.feu.includes(vers) ? .7 : 1) * (g.feu.includes(de) ? .85 : 1) + Math.random() * .2; if (!b || s > b.s) b = { s, de, vers }; } } return b;
+  let b = null; for (const de of mes(g, k)) { const n = g.fiefs[de].t - 1 + plus; if (n < 1) continue; for (const vers of cibles(g, k, de)) { const c = chanceContre(g, n, vers); if (c < seuil) continue; const s = c * interet(g, k, vers) * (g.feu.includes(vers) ? .7 : 1) * (g.feu.includes(de) ? .85 : 1) + Math.random() * .2; if (!b || s > b.s) b = { s, de, vers }; } } return b;
 }
 export function jouerBot(g) {
   const k = g.tour, p = g.joueurs[k], M = mes(g, k), F = g.fiefs;
@@ -182,6 +251,7 @@ export function jouerBot(g) {
   if (g.etape === 'recruter') {
     if (echangePermis(g)) { const c = trouverLot(p.cartes); if (c) return agir(g, k, { t: 'echanger', c }); }
     if (!g.renf) return agir(g, k, { t: 'suite' });
+    const danger = menaces(g, k).filter(m => F[m.vers].t < m.n + 1).sort((a, b) => (g.tombes.includes(b.vers) ? 9 : 0) + b.n - (g.tombes.includes(a.vers) ? 9 : 0) - a.n)[0]; if (danger && g.renf > 3 && Math.random() < .7) return agir(g, k, { t: 'recruter', f: danger.vers, n: Math.min(g.renf - 2, danger.n + 2 - F[danger.vers].t) });
     const but = meilleure(g, k, g.renf, 0)?.de ?? M[0], garde = M.filter(i => i !== but && bord(g, k, i) && royaumeTenu(g, k, g.carte.fiefs[i].r) && ennemis(g, k, i) > F[i].t * 1.5)[0];
     if (garde !== undefined && g.renf >= 4 && Math.random() < .5) return agir(g, k, { t: 'recruter', f: garde, n: Math.floor(g.renf / 3) });
     return agir(g, k, { t: 'recruter', f: but, n: g.renf });
@@ -192,11 +262,11 @@ export function jouerBot(g) {
   return agir(g, k, { t: 'suite' });
 }
 // Délai avant la prochaine étape automatique, ou null s'il faut attendre un joueur.
-export function delai(g) { if (g.phase !== 'jeu' || !automatique(g.joueurs[g.tour])) return null; return g.dernier && g.dernier.id >= g.n - 2 && g.etape === 'conquerir' ? 1900 : 800; }
+export function delai(g) { if (g.phase !== 'jeu' || !automatique(g.joueurs[g.tour])) return null; if (g.nuitEvt && g.nuitEvt.id >= g.n - 1 && g.saison > 1) return 5200; return g.dernier && g.dernier.id >= g.n - 2 && g.etape === 'conquerir' ? 1900 : 800; }
 export function etapeAuto(g) { if (g.phase === 'jeu' && automatique(g.joueurs[g.tour])) jouerBot(g); }
 
 // Ce qu'un joueur a le droit de voir (k = -1 pour le grand écran).
 export function vue(g, k) {
-  const { paquet, defausse, ...pub } = g;
+  const { paquet, defausse, aube: secret, ...pub } = g; // l'heure de l'aube reste un mystère
   return { ...pub, moi: k, joueurs: g.joueurs.map((p, i) => { const { jeton, ...q } = p; return i === k ? q : { ...q, cartes: q.cartes.length, mission: null }; }) };
 }

@@ -1,7 +1,7 @@
 // Dessine la carte de Corvaine en SVG et les blasons des maisons.
 import { L, H, CARTES, creerCarte } from './carte.js';
 import { TRACES } from './terre.js';
-import { MAISONS, bonusRoyaume } from './jeu.js';
+import { MAISONS, bonusRoyaume, nocturne, MORTS } from './jeu.js';
 const EMBLEMES = {
   tour: 'M-6 8V-3H-8V-8H-5V-6H-2V-8H2V-6H5V-8H8V-3H6V8H2V3H-2V8Z',
   poisson: 'M-9 0Q-2-8 5 0L9-5V5L5 0Q-2 8-9 0Z',
@@ -26,6 +26,10 @@ let grain; function grainImage() {
 }
 let numero = 0;
 export const THEMES = { corvaine: ['#1c5560', '#2a6d78', '#3b8791', '#2f7480'], terre: ['#1b4663', '#245877', '#33708f', '#2b6283'], archipel: ['#1b4f5e', '#2c7f86', '#56aaa3', '#3a7685'], braise: ['#2a2433', '#43303f', '#6b3f45', '#3b3244'] };
+export const themeDe = g => nocturne(g) ? ['#101a2e', '#1c2c44', '#33475c', '#2a3d55'] : THEMES[g.monde];
+export const VERDATRE = '#7d9440';
+const CRANE = '<path d="M-11-22Q-12-38 0-38 12-38 11-22L7-19V-13H-7V-19Z" fill="#e9ecc9" stroke="#141a10" stroke-width="2.200" stroke-linejoin="round"/><circle cx="-4.500" cy="-26" r="3" fill="#141a10"/><circle cx="4.500" cy="-26" r="3" fill="#141a10"/><path d="M-3-18V-14M0-18V-14M3-18V-14" stroke="#141a10" stroke-width="1.300"/>';
+const TOMBE = '<ellipse cy="12" rx="27" ry="7" fill="#0a0f14" opacity=".55"/><path d="M-22 11V-4Q-22-14-13-14-4-14-4-4V11ZM5 11V-8M-1-2H11" fill="#8f98a3" stroke="#10161c" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 11V-8M-1-2H11" stroke="#c5ccd3" stroke-width="4" stroke-linecap="round"/><path d="M13 11V1Q13-6 19-6 25-6 25 1V11Z" fill="#767f8b" stroke="#10161c" stroke-width="2.500"/><path d="M-17-3H-9M-17 2H-9" stroke="#4d5661" stroke-width="2"/>';
 const COULEURS = ['#c9804a', '#6f9ec2', '#7fae6b', '#d6b95a', '#a883bd', '#c9c2b0'];
 const LAVE = 'fill="#e8582a" stroke="#ffc94d" stroke-width="5" stroke-linejoin="round"', traces = c => c.fixe ? { d: TRACES.d, cote: TRACES.cote, front: TRACES.front } : { d: c.fiefs.map(f => f.d), cote: c.cote, front: c.front };
 // Une route qui passe par le bord de la carte est dessinée en deux morceaux.
@@ -53,7 +57,7 @@ function placer(F, r, n, pris) {
 export function creerCarteVue(el, { clic, noms = false } = {}) {
   let cle = '', prec = null, noeuds = [], uid = '';
   function base(g) {
-    const T = THEMES[g.monde], D = traces(g.carte), poses = g.carte.cratere ? [325, 350, 375].map(y => ({ x: 500, y, w: 45 })) : [], F = g.carte.fiefs, terre = D.d.join(''), u = 'c' + ++numero;
+    const T = themeDe(g), sombre = nocturne(g), D = traces(g.carte), poses = g.carte.cratere ? [325, 350, 375].map(y => ({ x: 500, y, w: 45 })) : [], F = g.carte.fiefs, terre = D.d.join(''), u = 'c' + ++numero;
     el.style.background = T[0];
     el.innerHTML = `<svg class="carte ${g.carte.fixe ? 'petits' : ''}" viewBox="0 0 ${L} ${H}" role="group" aria-label="Carte : ${CARTES[g.monde].n}"><defs>
         <radialGradient id="${u}mer" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="${T[1]}"/><stop offset="1" stop-color="${T[0]}"/></radialGradient>
@@ -68,7 +72,7 @@ export function creerCarteVue(el, { clic, noms = false } = {}) {
       <g>${F.map((f, i) => `<path class="fief" data-i="${i}" fill-rule="evenodd" d="${D.d[i]}"/>`).join('')}</g>
       <g pointer-events="none"><path class="terre-entiere" d="${terre}" fill-rule="evenodd" fill="url(#${u}grain)" opacity=".26"/><path d="${terre}" fill-rule="evenodd" fill="url(#${u}jour)"/></g>
       <g class="decor">${F.filter(f => f.ter).map(decor).join('')}</g>
-      <g fill="none" pointer-events="none" stroke-linejoin="round" stroke-linecap="round"><path d="${D.front}" stroke="#14202a" stroke-width="7.500"/><path d="${D.front}" stroke="#f6dc94" stroke-width="2.600" stroke-dasharray="8 7"/><path d="${D.cote}" stroke="#14202a" stroke-width="${g.carte.fixe ? 2.5 : 5}"/><path d="${D.cote}" stroke="#fff3cf" stroke-width="${g.carte.fixe ? .8 : 1.6}" stroke-opacity=".7"/></g>${g.carte.cratere ? `<path class="lave" d="${g.carte.cratere}" fill="url(#${u}lave)" stroke="#3a1512" stroke-width="8" stroke-linejoin="round"/>` : ''}
+      ${sombre ? `<path d="${terre}" fill-rule="evenodd" fill="#0b1230" opacity=".34" pointer-events="none"/>` : ''}<g fill="none" pointer-events="none" stroke-linejoin="round" stroke-linecap="round"><path d="${D.front}" stroke="#14202a" stroke-width="7.500"/><path d="${D.front}" stroke="#f6dc94" stroke-width="2.600" stroke-dasharray="8 7"/><path d="${D.cote}" stroke="#14202a" stroke-width="${g.carte.fixe ? 2.5 : 5}"/><path d="${D.cote}" stroke="#fff3cf" stroke-width="${g.carte.fixe ? .8 : 1.6}" stroke-opacity=".7"/></g>${g.carte.cratere ? `<path class="lave" d="${g.carte.cratere}" fill="url(#${u}lave)" stroke="#3a1512" stroke-width="8" stroke-linejoin="round"/>` : ''}
       <g class="dangers" pointer-events="none"></g><g class="lueurs" pointer-events="none"></g>
       ${noms ? `<g class="royaumes">${g.carte.royaumes.map((n, r) => { const { x, y } = placer(F, r, n + ' +0', poses); return `<text x="${x}" y="${y}">${n} <tspan>+${bonusRoyaume(g, r)}</tspan></text>`; }).join('')}</g>` : ''}
       <g class="pions" pointer-events="none">${F.map(f => `<g transform="translate(${f.x} ${f.y})"><g class="pion"></g></g>`).join('')}</g><g class="fleche" pointer-events="none"></g></svg>`;
@@ -78,12 +82,12 @@ export function creerCarteVue(el, { clic, noms = false } = {}) {
       fs.forEach((n, i) => { n.setAttribute('tabindex', '0'); n.setAttribute('role', 'button'); n.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clic(i); } }; }); }
   }
   return (g, { sel = -1, cible = -1, actifs = null, trait: lien = null } = {}) => {
-    const c = g.carte.id; if (c !== cle) { cle = c; base(g); }
+    const c = g.carte.id + (nocturne(g) ? 'n' : ''); if (c !== cle) { cle = c; base(g); }
     g.fiefs.forEach((f, i) => {
-      const { f: nf, p } = noeuds[i], col = f.o < 0 ? NEUTRE : MAISONS[g.joueurs[f.o].mai].c, C = g.carte.fiefs[i];
+      const { f: nf, p } = noeuds[i], col = f.o === MORTS ? VERDATRE : f.o < 0 ? NEUTRE : MAISONS[g.joueurs[f.o].mai].c, C = g.carte.fiefs[i];
       nf.style.fill = col; nf.setAttribute('class', 'fief' + (actifs && !actifs.includes(i) && i !== sel && i !== cible ? ' eteint' : ''));
-      if (clic) nf.setAttribute('aria-label', `${C.n}, ${f.o < 0 ? 'libre' : g.joueurs[f.o].nom}, ${f.t} soldats`);
-      const h = `${f.t >= 5 ? '<path d="M-19-22L15 17M19-22L-15 17" stroke="#10181c" stroke-width="7" stroke-linecap="round"/><path d="M-19-22L15 17M19-22L-15 17" stroke="#dfe7ea" stroke-width="3.500" stroke-linecap="round"/><path d="M9 18l9-7M-9 18l-9-7" stroke="#e9b84a" stroke-width="4" stroke-linecap="round"/>' : ''}<path d="${ECU}" transform="translate(2 4) scale(1.36)" fill="#0008"/><path d="${ECU}" transform="scale(1.36)" fill="url(#${uid}ecu)" stroke="url(#${uid}or)" stroke-width="2.200"/><path d="M-16.500-17.500H16.500V-10.500H-16.500Z" fill="${col}"/><text y="13">${f.t}</text>${f.t >= 10 ? `<path d="M-13-20L-15-33-7-27 0-37 7-27 15-33 13-20Z" fill="url(#${uid}or)" stroke="#2a1a0a" stroke-width="1.800" stroke-linejoin="round"/>` : ''}`;
+      if (clic) nf.setAttribute('aria-label', `${C.n}, ${f.o === MORTS ? 'tenu par les morts' : f.o < 0 ? 'libre' : g.joueurs[f.o].nom}, ${f.t} soldats`);
+      const h = `${f.o === MORTS ? CRANE : f.t >= 5 ? '<path d="M-19-22L15 17M19-22L-15 17" stroke="#10181c" stroke-width="7" stroke-linecap="round"/><path d="M-19-22L15 17M19-22L-15 17" stroke="#dfe7ea" stroke-width="3.500" stroke-linecap="round"/><path d="M9 18l9-7M-9 18l-9-7" stroke="#e9b84a" stroke-width="4" stroke-linecap="round"/>' : ''}<path d="${ECU}" transform="translate(2 4) scale(1.36)" fill="#0008"/><path d="${ECU}" transform="scale(1.36)" fill="url(#${uid}ecu)" stroke="url(#${uid}or)" stroke-width="2.200"/><path d="M-16.500-17.500H16.500V-10.500H-16.500Z" fill="${col}"/><text y="13">${f.t}</text>${f.t >= 10 && f.o !== MORTS ? `<path d="M-13-20L-15-33-7-27 0-37 7-27 15-33 13-20Z" fill="url(#${uid}or)" stroke="#2a1a0a" stroke-width="1.800" stroke-linejoin="round"/>` : ''}`;
       if (p.h !== h) { p.h = h; p.innerHTML = h; if (prec) { p.classList.remove('saute'); void p.getBoundingClientRect(); p.classList.add('saute'); } }
     });
     el.querySelectorAll('.royaumes text').forEach((e, r) => { const o = g.carte.fiefs.flatMap((c, i) => c.r === r ? [g.fiefs[i].o] : []), k = o.every(v => v === o[0]) ? o[0] : -1; e.classList.toggle('tenu', k >= 0); });
@@ -91,7 +95,8 @@ export function creerCarteVue(el, { clic, noms = false } = {}) {
     el.querySelector('.lueurs').innerHTML = (actifs || []).filter(i => i !== sel && i !== cible).map(i => trait(i, 'possible')).join('') + trait(sel, 'choisi') + trait(cible, 'vise');
     el.querySelector('.liens').innerHTML = g.carte.routes.map(([a, b], r) => `<path class="lien ${g.fermees.includes(r) ? 'ferme' : ''}" d="${route(F[a], F[b])}"/>`).join('');
     el.querySelector('.dangers').innerHTML = g.fermees.map(r => { const [a, b] = g.carte.routes[r].map(i => F[i]); return `<g transform="translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2})"><circle r="17" fill="#12303a" stroke="#ff8a6a" stroke-width="3"/><path d="M3-11L-6 2H0L-3 11 7-3H1Z" fill="#ffd257"/></g>`; }).join('')
-      + g.feu.map(i => `${trait(i, 'menace')}<path transform="translate(${F[i].x + 25} ${F[i].y - 20}) scale(1.15)" d="M0-15Q10-6 9 3 8 12 0 12-8 12-9 4-9-1-5-6-4-1-1-2 2-8 0-15Z" fill="#ff7a2f" stroke="#2a1a1c" stroke-width="2"/>`).join('');
+      + g.feu.map(i => `${trait(i, 'menace')}<path transform="translate(${F[i].x + 25} ${F[i].y - 20}) scale(1.15)" d="M0-15Q10-6 9 3 8 12 0 12-8 12-9 4-9-1-5-6-4-1-1-2 2-8 0-15Z" fill="#ff7a2f" stroke="#2a1a1c" stroke-width="2"/>`).join('')
+      + g.tombes.map(i => `<path class="cimetiere" d="${D.d[i]}"/><g transform="translate(${F[i].x + (g.carte.fixe ? 17 : 25)} ${F[i].y + (g.carte.fixe ? 17 : 25)}) scale(${g.carte.fixe ? .55 : .8})">${TOMBE}</g>`).join('') + `<g class="hordes">${g.vagues.map(v => fleche(F[v.de], F[v.vers])).join('')}</g>`;
     const l = sel >= 0 && cible >= 0 ? [sel, cible] : lien; el.querySelector('.fleche').innerHTML = l ? fleche(F[l[0]], F[l[1]]) : '';
     prec = g;
   };
