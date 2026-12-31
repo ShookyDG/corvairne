@@ -94,7 +94,7 @@ export function creerEffets(el, { ambiance = false, telephone = false, couvre = 
   }
 
   // ---------- Vie de la carte ----------
-  const lieuxOrage = () => g.fermees.map(r => { const [a, b] = g.carte.routes[r].map(F); return [(a.x + b.x) / 2, (a.y + b.y) / 2]; });
+  const lieuxOrage = () => g.fermees.map(r => { const p = g.carte.ponts?.[r]; if (p) return [p.x, p.y]; const [a, b] = g.carte.routes[r].map(F); return [(a.x + b.x) / 2, (a.y + b.y) / 2]; });
   function preparer() {
     carte = g.carte.id; navires = []; oiseaux = []; nuages = []; orages = lieuxOrage(); if (!ambiance || CALME) return;
     images ??= { clair: [0, 1, 2].map(() => nuageImage('255,255,255')), sombre: nuageImage('24,34,48', 12) };
@@ -102,7 +102,7 @@ export function creerEffets(el, { ambiance = false, telephone = false, couvre = 
     const trajet = f => { const p = Array.from({ length: 121 }, (_, i) => f(i / 120)); let m = [0, 0]; for (let i = 0; i < 121;) { if (!mouille(...p[i])) { i++; continue; } let j = i; while (j < 121 && mouille(...p[j])) j++; if (j - i > m[1] - m[0]) m = [i, j]; i = j; } return p.slice(...m); };
     const l = g.carte.routes.length ? g.carte.routes.map(([a, b]) => { const A = F(a), B = F(b); return Math.abs(A.x - B.x) > 600 ? [] : trajet(t => [A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t]); }) : [0, .33, .66].map(o => trajet(t => [500 + Math.cos((t * .33 + o) * TAU) * 474, 350 + Math.sin((t * .33 + o) * TAU) * 326]));
     vague = themeDe(g)[2]; houle = []; for (let i = 0; i < 400 && houle.length < 46; i++) { const X = al(10, L - 40), Y = al(12, H - 12); if (mouille(X, Y) && mouille(X + 26, Y) && houle.every(q => Math.hypot(q[0] - X, q[1] - Y) > 44)) houle.push([X, Y, al(0, 6)]); }
-    navires = l.filter(p => p.length > 22).slice(0, 7).map(p => ({ p, t: Math.random(), s: Math.random() < .5 ? 1 : -1, v: al(8, 13) / Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) }));
+    navires = g.carte.ponts ? [] : l.filter(p => p.length > 22).slice(0, 7).map(p => ({ p, t: Math.random(), s: Math.random() < .5 ? 1 : -1, v: al(8, 13) / Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[1] - p[0][1]) }));
     oiseaux = g.monde === 'braise' ? [] : Array.from({ length: 6 }, (_, i) => ({ x: al(0, L), y: al(40, H - 40), v: al(16, 28), f: al(0, 6), s: al(4, 7) }));
     nuages = Array.from({ length: 5 }, (_, i) => ({ x: al(-200, L), y: al(-40, H - 60), v: al(5, 12), s: al(1, 1.9), i: i % 3 }));
   }

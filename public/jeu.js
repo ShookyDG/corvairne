@@ -6,7 +6,7 @@ export const REGLAGES = {
   joueursMax: 6,
   soldats: { 2: 40, 3: 35, 4: 30, 5: 25, 6: 20 }, // armée de départ de chaque seigneur
   lots: [4, 6, 8, 10, 12, 15],                    // valeur des échanges successifs, puis +5 à chaque fois
-  tempetes: 4, eruptions: 3,                      // particularités des cartes Archipel et Braise
+  tempetes: 4, eruptions: 3, crue: 2,             // particularités des cartes Archipel, Braise et Vieille-Rive
   cartesMax: 5,                                   // à partir de 5 cartes, l'échange est obligatoire
 };
 // La Nuit des Morts : réglages du mode, en version « chacun pour soi » (nuit) ou « tous ensemble » (veillee).
@@ -124,6 +124,7 @@ function dire(g, t, k = -1) { g.journal.push({ id: ++g.n, t, k }); if (g.journal
 function particularite(g) {
   if (nocturne(g)) tourDeNuit(g); if (g.phase !== 'jeu') return;
   if (g.monde === 'archipel') { g.fermees = melanger(g.carte.routes.map((_, i) => i)).slice(0, REGLAGES.tempetes); dire(g, `Les tempêtes ferment ${REGLAGES.tempetes} routes maritimes`); }
+  if (g.monde === 'rive') { g.fermees = melanger(g.carte.routes.map((_, i) => i)).slice(0, REGLAGES.crue); dire(g, `La crue noie ${REGLAGES.crue} ponts`); }
   if (g.monde === 'braise') {
     const morts = g.feu.reduce((s, i) => { const p = Math.floor(g.fiefs[i].t / 2); g.fiefs[i].t -= p; return s + p; }, 0);
     if (g.feu.length) { g.frappe = (g.frappe || 0) + 1; dire(g, `Le volcan frappe : ${morts} soldat${morts > 1 ? 's' : ''} perdu${morts > 1 ? 's' : ''}`); }
